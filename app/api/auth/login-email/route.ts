@@ -8,6 +8,8 @@ import { signToken, signPendingOtpToken, PENDING_OTP_COOKIE } from '@/lib/auth/j
 import { COOKIE_NAME } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/audit';
 import { ensureSystemUsersBootstrap, isMasterAdminEmail } from '@/lib/auth/bootstrap';
+import { isAdminOrOwnerRole, isCashierRole, normalizeRoleLower } from '@/lib/auth/roles';
+import { normalizeIndianMobile } from '@/lib/validation/onboarding';
 import { checkRateLimit, resetRateLimit, getClientIp } from '@/lib/security/rate-limiter';
 
 export async function POST(request: Request) {
@@ -15,15 +17,18 @@ export async function POST(request: Request) {
     await ensureSystemUsersBootstrap();
 
     const body = await request.json();
-    const { email, password, role } = body;
+    const { email, identifier, phone, password, pin, role } = body;
 
-    if (!email || !password) {
-      return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
+    const rawIdentifier = String(email || identifier || phone || '').trim();
+    const secretInput = String(password ?? pin ?? '');
+
+    if (!rawIdentifier || !secretInput) {
+      return NextResponse.json({ error: 'Email/mobile and password/PIN are required' }, { status: 400 });
     }
 
-    const cleanEmail = email.toLowerCase().trim();
+    const cleanIdentifier = rawIdentifier.toLowerCase();
     const clientIp = getClientIp(request);
-    const rateCheck = checkRateLimit('login-email', `${clientIp}_${cleanEmail}`, 10, 60);
+    const rateCheck = checkRateLimit('login-email', `${clientIp}_${cleanIdentifier}`, 10, 60);
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: `Too many login attempts. Please wait ${rateCheck.retryAfterSeconds}s and try again.` },
@@ -31,12 +36,38 @@ export async function POST(request: Request) {
       );
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email: cleanEmail },
+    let user = await prisma.user.findUnique({
+      where: { email: cleanIdentifier },
     });
 
+    if (!user) {
+      user = await prisma.user.findFirst({
+        where: { email: { equals: cleanIdentifier, mode: 'insensitive' } },
+      });
+    }
+
+    // Allow Cashier / PIN login via 10-digit mobile number if an email wasn't entered
+    if (!user && !rawIdentifier.includes('@')) {
+      const cleanPhone = normalizeIndianMobile(rawIdentifier);
+      if (cleanPhone.length >= 10) {
+        const phoneCandidates = await prisma.user.findMany({
+          where: {
+            isActive: true,
+            phone: { not: null },
+          },
+        });
+        const matchingByPhone = phoneCandidates.filter(
+          (candidate) => normalizeIndianMobile(candidate.phone || '') === cleanPhone
+        );
+        user =
+          matchingByPhone.find((candidate) => bcrypt.compareSync(secretInput, candidate.passwordHash)) ||
+          matchingByPhone[0] ||
+          null;
+      }
+    }
+
     if (!user || !user.isActive) {
-      return NextResponse.json({ error: 'Invalid email or user is deactivated' }, { status: 401 });
+      return NextResponse.json({ error: 'Invalid credentials or user is deactivated' }, { status: 401 });
     }
 
     if (user.isBlocked) {
@@ -46,21 +77,29 @@ export async function POST(request: Request) {
       );
     }
 
-    const isValidPassword = bcrypt.compareSync(password, user.passwordHash);
+    const isValidPassword = bcrypt.compareSync(secretInput, user.passwordHash);
     if (!isValidPassword) {
-      return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
+      return NextResponse.json({ error: 'Invalid password or PIN' }, { status: 401 });
     }
 
-    resetRateLimit('login-email', `${clientIp}_${cleanEmail}`);
+    resetRateLimit('login-email', `${clientIp}_${cleanIdentifier}`);
 
-    const isYantrashriMaster = isMasterAdminEmail(cleanEmail);
-    const normalizedRole = (role || (body.rolePreset === 'CASHIER' ? 'CASHIER' : 'ADMIN')).toString().toUpperCase();
+    const isYantrashriMaster = isMasterAdminEmail(user.email);
+    const dbRoleLower = normalizeRoleLower(user.role);
+    const rawRequestedRole = role ?? body.rolePreset;
+    const hasExplicitRequestedRole =
+      rawRequestedRole !== undefined && rawRequestedRole !== null && String(rawRequestedRole).trim() !== '';
+    const requestedRoleLower = hasExplicitRequestedRole
+      ? normalizeRoleLower(String(rawRequestedRole))
+      : isYantrashriMaster
+      ? 'admin'
+      : dbRoleLower;
     const isHttps = request.url.startsWith('https://') || request.headers.get('x-forwarded-proto') === 'https';
 
-    // 1. Dual-Role Handling for Yantrashri Common Account (yantrashritechnologies@gmail.com)
+    // 1. Dual-Role Handling for Yantrashri Common Account
     // Always requires 2FA OTP verification for both Admin and Counter logins
     if (isYantrashriMaster) {
-      const targetRole: 'ADMIN' | 'CASHIER' = normalizedRole === 'CASHIER' ? 'CASHIER' : 'ADMIN';
+      const targetRole: 'ADMIN' | 'CASHIER' = requestedRoleLower === 'cashier' ? 'CASHIER' : 'ADMIN';
 
       const otpResult = await createAndSendOtp(user.email, 'LOGIN');
       if (!otpResult.success || !otpResult.internalOtp) {
@@ -112,8 +151,8 @@ export async function POST(request: Request) {
     }
 
     // 2. Standard Admin/Owner Accounts (Requires 2FA OTP)
-    if (user.role === 'OWNER' || user.role === 'ADMIN') {
-      const targetRole: 'ADMIN' | 'CASHIER' = normalizedRole === 'CASHIER' ? 'CASHIER' : 'ADMIN';
+    if (isAdminOrOwnerRole(dbRoleLower)) {
+      const targetRole: 'ADMIN' | 'CASHIER' = requestedRoleLower === 'cashier' ? 'CASHIER' : 'ADMIN';
 
       const otpResult = await createAndSendOtp(user.email, 'LOGIN');
       if (!otpResult.success || !otpResult.internalOtp) {
@@ -164,15 +203,18 @@ export async function POST(request: Request) {
       return res;
     }
 
-    // 3. Cashier Role Enforcement
-    if (user.role === 'CASHIER' && (normalizedRole === 'ADMIN' || normalizedRole === 'OWNER')) {
+    // 3. Cashier Role Enforcement (case-insensitive via .toLowerCase())
+    if (isCashierRole(dbRoleLower) && isAdminOrOwnerRole(requestedRoleLower)) {
       return NextResponse.json(
-        { error: 'This account has Cashier permissions only. Please select Cashier role.' },
+        {
+          error: 'This account has Cashier permissions only. Please select Cashier role.',
+          code: 'CASHIER_ROLE_REQUIRED',
+        },
         { status: 403 }
       );
     }
 
-    // Cashier direct email login without 2FA
+    // Cashier direct password/PIN login without Admin-only 2FA OTP
     const token = await signToken({
       userId: user.id,
       name: user.name,
@@ -187,11 +229,12 @@ export async function POST(request: Request) {
       performedByUserId: user.id,
       performedByRole: 'CASHIER',
       performedByName: user.name,
-      newValue: 'Successful Email Login as Cashier',
+      newValue: 'Successful Direct Login as Cashier',
     });
 
     const response = NextResponse.json({
       success: true,
+      redirectTo: '/pos',
       user: { id: user.id, name: user.name, email: user.email, role: 'CASHIER' },
     });
 
@@ -199,7 +242,7 @@ export async function POST(request: Request) {
       name: COOKIE_NAME,
       value: token,
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttps,
       sameSite: 'lax',
       maxAge: 8 * 60 * 60, // 8 hours
       path: '/',

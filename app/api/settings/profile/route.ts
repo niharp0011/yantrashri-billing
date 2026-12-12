@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/error-formatter';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth/session';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import { logAudit } from '@/lib/auth/audit';
 import { EMAIL_REGEX, GSTIN_REGEX, INDIAN_MOBILE_REGEX, UPI_ID_REGEX, normalizeIndianMobile } from '@/lib/validation/onboarding';
 import { INDIAN_STATES } from '@/lib/gst/engine';
@@ -30,7 +31,7 @@ export async function PUT(request: Request) {
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
-    if (session.role !== 'OWNER' && session.role !== 'ADMIN') {
+    if (!isAdminOrOwnerRole(session.role)) {
       return NextResponse.json({ error: 'Permission denied: Only Owners/Admins can edit business settings' }, { status: 403 });
     }
 

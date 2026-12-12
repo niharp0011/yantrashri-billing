@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Printer, X } from 'lucide-react';
+import { AppLoader } from '@/components/ui/AppLoader';
 
 export type ReceiptSize = '58mm' | '80mm';
 
@@ -21,6 +22,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   if (!invoice) return null;
 
   const [receiptSize, setReceiptSize] = useState<ReceiptSize>('80mm');
+  const [isPrinting, setIsPrinting] = useState(false);
 
   // Load remembered default receipt size from localStorage on mount
   useEffect(() => {
@@ -47,8 +49,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   const is58mm = receiptSize === '58mm';
 
   const handlePrint = () => {
+    if (isPrinting) return;
     const receiptElement = document.getElementById('thermal-receipt');
     if (!receiptElement) return;
+    setIsPrinting(true);
 
     const pageSize = is58mm ? '58mm auto' : '80mm auto';
     const bodyWidth = is58mm ? '52mm' : '74mm';
@@ -143,6 +147,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
       } catch (err) {
         console.error('Print iframe error:', err);
       } finally {
+        setIsPrinting(false);
         setTimeout(() => {
           iframe.remove();
         }, 1500);
@@ -524,11 +529,12 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         <div className="p-3 bg-[#FFFFFF] border-t border-[#E5DFD7] flex gap-2">
           <button
             type="button"
+            disabled={isPrinting}
             onClick={handlePrint}
-            className="flex-1 py-2 px-4 rounded-md bg-[#A66A35] hover:bg-[#805025] text-white font-medium text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer active:scale-[0.99]"
+            className="flex-1 py-2 px-4 rounded-md bg-[#A66A35] hover:bg-[#805025] text-white font-medium text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all disabled:opacity-50 cursor-pointer active:scale-[0.99]"
           >
-            <Printer className="w-4 h-4" />
-            <span>Print Receipt ({is58mm ? '58mm' : '80mm'})</span>
+            {isPrinting ? <AppLoader size="sm" onDark /> : <Printer className="w-4 h-4" />}
+            <span>{isPrinting ? 'Preparing Print...' : `Print Receipt (${is58mm ? '58mm' : '80mm'})`}</span>
           </button>
           <button
             type="button"

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, Building2, Mail, Phone, Lock, CheckCircle, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
+import { AppLoader } from '@/components/ui/AppLoader';
 
 interface AdminProfileSectionProps {
   onProfileUpdated?: () => void;
@@ -84,8 +85,8 @@ export const AdminProfileSection: React.FC<AdminProfileSectionProps> = ({ onProf
 
   if (loading) {
     return (
-      <div className="p-8 text-center text-xs text-[#5C5852]">
-        Loading administrator profile...
+      <div className="p-6">
+        <AppLoader size="lg" label="Loading administrator profile..." />
       </div>
     );
   }
@@ -272,7 +273,7 @@ export const AdminProfileSection: React.FC<AdminProfileSectionProps> = ({ onProf
             disabled={saving}
             className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#A66A35] hover:bg-[#805025] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-2xs transition-all cursor-pointer"
           >
-            <CheckCircle className="w-4 h-4" />
+            {saving ? <AppLoader size="sm" onDark /> : <CheckCircle className="w-4 h-4" />}
             <span>{saving ? 'Saving...' : 'Save Profile & Address'}</span>
           </button>
         </div>

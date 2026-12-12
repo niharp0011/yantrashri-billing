@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { AlertTriangle, Trash2, HelpCircle, AlertCircle, Info, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Trash2, HelpCircle, Info } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
+import { AppLoader } from '@/components/ui/AppLoader';
 
 export interface ActionConfirmModalProps {
   isOpen: boolean;
@@ -143,7 +144,7 @@ export const ActionConfirmModal: React.FC<ActionConfirmModalProps> = ({
             onClick={onConfirm}
             className={`px-4 py-1.5 font-bold rounded-md shadow-2xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5 ${confirmBtnClasses}`}
           >
-            {isLoading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+            {isLoading && <AppLoader size="sm" onDark />}
             <span>{confirmLabel || defaultConfirmLabel}</span>
           </button>
         </div>

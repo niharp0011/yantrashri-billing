@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/error-formatter';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth/session';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import { logAudit } from '@/lib/auth/audit';
 
 export async function GET(request: Request) {
@@ -54,7 +55,7 @@ export async function PUT(request: Request) {
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
-    if (session.role !== 'OWNER' && session.role !== 'ADMIN') {
+    if (!isAdminOrOwnerRole(session.role)) {
       return NextResponse.json({ error: 'Permission denied: Admin credentials required' }, { status: 403 });
     }
 

@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
-import { ShieldAlert, Search, RefreshCw, Clock, User, Activity } from 'lucide-react';
+import { ShieldAlert, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { AppLoader } from '@/components/ui/AppLoader';
 
 export const AuditView: React.FC = () => {
   const { t } = useLanguage();
@@ -59,11 +60,12 @@ export const AuditView: React.FC = () => {
 
           <button
             type="button"
+            disabled={loading}
             onClick={fetchLogs}
-            className="p-1.5 border border-[#D4CCC0] rounded-lg bg-[#FFFFFF] hover:bg-[#F2EEE8] text-[#5C5852] transition-colors"
+            className="p-1.5 border border-[#D4CCC0] rounded-lg bg-[#FFFFFF] hover:bg-[#F2EEE8] text-[#5C5852] transition-colors disabled:opacity-50 inline-flex items-center justify-center cursor-pointer"
             title="Refresh"
           >
-            <RefreshCw className="w-4 h-4 text-[#5C5852]" />
+            {loading ? <AppLoader size="sm" /> : <RefreshCw className="w-4 h-4 text-[#5C5852]" />}
           </button>
         </div>
       </div>
@@ -83,8 +85,8 @@ export const AuditView: React.FC = () => {
             <tbody className="divide-y divide-[#E5DFD7]">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-[#5C5852]">
-                    Loading audit trail...
+                  <td colSpan={5} className="p-0">
+                    <AppLoader size="lg" label="Loading audit trail..." />
                   </td>
                 </tr>
               ) : logs.length === 0 ? (

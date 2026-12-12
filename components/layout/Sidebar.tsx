@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -31,7 +32,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { t } = useLanguage();
   const pathname = usePathname();
-  const isOwnerOrAdmin = userRole === 'OWNER' || userRole === 'ADMIN';
+  const isOwnerOrAdmin = isAdminOrOwnerRole(userRole);
 
   const navItems = [
     {

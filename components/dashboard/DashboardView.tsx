@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
+import { AppLoader } from '@/components/ui/AppLoader';
 import {
   TrendingUp,
   TrendingDown,
@@ -24,7 +25,7 @@ const DashboardCharts = dynamic(() => import('./DashboardCharts'), {
   ssr: false,
   loading: () => (
     <div className="h-64 w-full flex items-center justify-center bg-[#FFFFFF] rounded-2xl border border-[#E5DFD7]">
-      <div className="text-xs text-[#5C5852] animate-pulse">Loading visual analytics...</div>
+      <AppLoader size="lg" label="Loading visual analytics..." />
     </div>
   ),
 });
@@ -123,6 +124,14 @@ export const DashboardView: React.FC<{ onNavigateToPOS: () => void }> = ({ onNav
     : [];
 
   const isNetProfit = (pnlData?.netProfit ?? 0) >= 0;
+
+  if (loading && !pnlData) {
+    return (
+      <div className="flex-1 flex items-center justify-center bg-[#FAF8F5]">
+        <AppLoader size="lg" label="Loading dashboard metrics..." />
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-5 bg-[#FAF8F5] text-[#222222]">

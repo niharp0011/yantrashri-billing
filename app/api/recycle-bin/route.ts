@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/error-formatter';
 import { getSession } from '@/lib/auth/session';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import {
   getRecycleBinRecords,
   restoreEntity,
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
-    if (session.role !== 'OWNER' && session.role !== 'ADMIN') {
+    if (!isAdminOrOwnerRole(session.role)) {
       return NextResponse.json({ error: 'Permission denied: Only Administrators can access Recycle Bin' }, { status: 403 });
     }
 
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
-    if (session.role !== 'OWNER' && session.role !== 'ADMIN') {
+    if (!isAdminOrOwnerRole(session.role)) {
       return NextResponse.json({ error: 'Permission denied: Only Administrators can manage Recycle Bin' }, { status: 403 });
     }
 

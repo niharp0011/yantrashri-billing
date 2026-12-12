@@ -3,6 +3,7 @@ import { verifyToken, SessionPayload } from './jwt';
 import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
 import { ensureSystemUsersBootstrap, isMasterAdminEmail } from './bootstrap';
+import { normalizeCanonicalRole, normalizeRoleLower } from './roles';
 
 export const COOKIE_NAME = 'yantrashri_pos_token';
 
@@ -67,9 +68,11 @@ export async function getSession(requestOrToken?: Request | string): Promise<Ses
 
     // For dual-role master account, preserve the active session role signed in JWT (ADMIN or CASHIER)
     const isYantrashriMaster = isMasterAdminEmail(liveUser.email);
-    const effectiveRole = (isYantrashriMaster && (payload.role === 'CASHIER' || payload.role === 'ADMIN'))
-      ? payload.role
-      : (liveUser.role as SessionPayload['role']);
+    const tokenRoleLower = normalizeRoleLower(payload.role);
+    const effectiveRole: SessionPayload['role'] =
+      isYantrashriMaster && (tokenRoleLower === 'cashier' || tokenRoleLower === 'admin')
+        ? (tokenRoleLower === 'cashier' ? 'CASHIER' : 'ADMIN')
+        : normalizeCanonicalRole(liveUser.role);
 
     return {
       userId: liveUser.id,
@@ -101,7 +104,11 @@ export async function requireAuthUser(
     };
   }
 
-  if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(session.role)) {
+  if (
+    allowedRoles &&
+    allowedRoles.length > 0 &&
+    !allowedRoles.some((r) => normalizeRoleLower(r) === normalizeRoleLower(session.role))
+  ) {
     return {
       errorResponse: NextResponse.json(
         { error: `Forbidden: Access denied for role ${session.role}` },

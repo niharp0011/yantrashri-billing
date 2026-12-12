@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/error-formatter';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth/session';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import { logAudit } from '@/lib/auth/audit';
 import { softDeleteEntity } from '@/lib/recycle-bin';
 
@@ -93,7 +94,7 @@ export async function DELETE(
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
-    if (session.role !== 'OWNER' && session.role !== 'ADMIN') {
+    if (!isAdminOrOwnerRole(session.role)) {
       return NextResponse.json({ error: 'Permission denied: Only Owner/Admin can delete customers' }, { status: 403 });
     }
 

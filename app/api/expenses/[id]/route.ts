@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/error-formatter';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth/session';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import { logAudit } from '@/lib/auth/audit';
 
 export async function GET(
@@ -80,7 +81,7 @@ export async function DELETE(
   try {
     const { id } = await params;
     const session = await getSession(request);
-    if (!session || (session.role !== 'ADMIN' && session.role !== 'OWNER')) {
+    if (!session || !isAdminOrOwnerRole(session.role)) {
       return NextResponse.json({ error: 'Admin permission required to delete expenses' }, { status: 403 });
     }
 

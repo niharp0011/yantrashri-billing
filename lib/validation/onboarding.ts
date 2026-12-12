@@ -95,8 +95,8 @@ export function validateUserOnboardingInput(
     return { ok: false, error: 'Invalid UPI ID format (expected format like name@bank).' };
   }
 
-  const roleUpper = String(raw.role || 'CASHIER').trim().toUpperCase();
-  if (roleUpper !== 'CASHIER' && roleUpper !== 'ADMIN') {
+  const roleLower = String(raw.role || 'cashier').trim().toLowerCase();
+  if (roleLower !== 'cashier' && roleLower !== 'admin') {
     return { ok: false, error: 'Invalid role specified. Must be Cashier (POS) or Administrator.' };
   }
 
@@ -111,7 +111,7 @@ export function validateUserOnboardingInput(
       stateCode,
       stateName,
       password,
-      role: roleUpper,
+      role: roleLower === 'admin' ? 'ADMIN' : 'CASHIER',
       gstin: gstinRaw || null,
       upiId: upiRaw || null,
     },

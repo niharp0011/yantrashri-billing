@@ -9,6 +9,7 @@ import {
 } from '@/lib/auth/active-otp-session';
 import { signPendingOtpToken, PENDING_OTP_COOKIE } from '@/lib/auth/jwt';
 import { ensureSystemUsersBootstrap, isMasterAdminEmail } from '@/lib/auth/bootstrap';
+import { isAdminOrOwnerRole, isCashierRole, normalizeRoleLower } from '@/lib/auth/roles';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limiter';
 
 export async function POST(request: Request) {
@@ -56,11 +57,13 @@ export async function POST(request: Request) {
     }
 
     const isYantrashriMaster = isMasterAdminEmail(cleanEmail);
+    const reqRoleLower = normalizeRoleLower(role);
+    const dbRoleLower = normalizeRoleLower(user.role);
     const targetRole: 'ADMIN' | 'CASHIER' = isYantrashriMaster
-      ? (role?.toString().toUpperCase() === 'CASHIER' ? 'CASHIER' : 'ADMIN')
-      : (role?.toString().toUpperCase() === 'CASHIER' && (user.role === 'ADMIN' || user.role === 'OWNER'))
+      ? (reqRoleLower === 'cashier' ? 'CASHIER' : 'ADMIN')
+      : (reqRoleLower === 'cashier' && isAdminOrOwnerRole(dbRoleLower))
       ? 'CASHIER'
-      : (user.role === 'CASHIER' ? 'CASHIER' : 'ADMIN');
+      : (isCashierRole(dbRoleLower) ? 'CASHIER' : 'ADMIN');
 
     // 2. Check server-authoritative resend cooldown
     const currentStatus = await getActiveOtpSessionStatus(cleanEmail, targetRole);

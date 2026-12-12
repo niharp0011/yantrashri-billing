@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useLanguage, LanguageSelector } from '@/lib/i18n/LanguageContext';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import {
   Search,
   PlusCircle,
@@ -152,7 +153,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* User Role & Profile */}
           <div className="flex items-center gap-2 pl-2 border-l border-[#E5DFD7]">
             <div className="w-8 h-8 rounded-md bg-[#F2EEE8] border border-[#E5DFD7] flex items-center justify-center text-[#222222]">
-              {user?.role === 'OWNER' || user?.role === 'ADMIN' ? (
+              {isAdminOrOwnerRole(user?.role) ? (
                 <Shield className="w-4 h-4 text-[#A66A35]" />
               ) : (
                 <User className="w-4 h-4 text-[#626262]" />

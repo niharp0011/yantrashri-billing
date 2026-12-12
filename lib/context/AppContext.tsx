@@ -9,6 +9,7 @@ import React, {
   useRef,
 } from 'react';
 import { toast } from 'sonner';
+import { normalizeCanonicalRole } from '@/lib/auth/roles';
 
 export interface AppContextType {
   user: any;
@@ -86,20 +87,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
-  // Fetch authenticated session
+  // Fetch authenticated session with race-condition guard so login state is never overwritten
+  const authVersionRef = useRef(0);
+
+  const handleSetUser: React.Dispatch<React.SetStateAction<any>> = useCallback((action) => {
+    authVersionRef.current += 1;
+    setUser(action);
+  }, []);
+
   const refreshUser = useCallback(async () => {
+    const requestVersion = ++authVersionRef.current;
     try {
       const res = await fetch('/api/auth/me');
       const data = await res.json();
+      if (requestVersion !== authVersionRef.current) return;
       if (data.authenticated && data.user) {
-        setUser(data.user);
+        setUser({
+          ...data.user,
+          role: normalizeCanonicalRole(data.user.role),
+        });
       } else {
         setUser(null);
       }
     } catch {
-      setUser(null);
+      if (requestVersion === authVersionRef.current) {
+        setUser(null);
+      }
     } finally {
-      setAuthInitialized(true);
+      if (requestVersion === authVersionRef.current) {
+        setAuthInitialized(true);
+      }
     }
   }, []);
 
@@ -175,7 +192,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         user,
-        setUser,
+        setUser: handleSetUser,
         profile,
         setProfile,
         refreshProfile,

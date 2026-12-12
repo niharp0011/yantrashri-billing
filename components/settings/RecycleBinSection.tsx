@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { ActionConfirmModal } from '@/components/common/ActionConfirmModal';
+import { AppLoader } from '@/components/ui/AppLoader';
 import {
   Trash2,
   RotateCcw,
@@ -248,7 +249,7 @@ export const RecycleBinSection: React.FC<RecycleBinSectionProps> = ({ onItemRest
             disabled={loading}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAF8F5] hover:bg-[#F2EEE8] text-[#5C5852] hover:text-[#222222] border border-[#E5DFD7] font-semibold text-xs rounded-lg transition-all cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            {loading ? <AppLoader size="sm" /> : <RefreshCw className="w-3.5 h-3.5" />}
             <span>Refresh</span>
           </button>
         </div>
@@ -327,11 +328,8 @@ export const RecycleBinSection: React.FC<RecycleBinSectionProps> = ({ onItemRest
             <tbody className="divide-y divide-[#E5DFD7]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-[#5C5852]">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <RefreshCw className="w-6 h-6 text-[#A66A35] animate-spin" />
-                      <span>Loading recycle bin records...</span>
-                    </div>
+                  <td colSpan={6} className="p-0">
+                    <AppLoader size="lg" label="Loading recycle bin records..." />
                   </td>
                 </tr>
               ) : filteredItems.length === 0 ? (
@@ -392,7 +390,7 @@ export const RecycleBinSection: React.FC<RecycleBinSectionProps> = ({ onItemRest
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#1E6F50] border border-[#A7F3D0] text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
                             title="Restore back to active records"
                           >
-                            <RotateCcw className="w-3 h-3" />
+                            {actionInProgressId === item.id ? <AppLoader size="sm" /> : <RotateCcw className="w-3 h-3" />}
                             <span>Restore</span>
                           </button>
 

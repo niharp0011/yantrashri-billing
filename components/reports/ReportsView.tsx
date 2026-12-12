@@ -15,6 +15,7 @@ import {
   Info,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AppLoader } from '@/components/ui/AppLoader';
 
 export const ReportsView: React.FC = () => {
   const { t } = useLanguage();
@@ -118,7 +119,10 @@ export const ReportsView: React.FC = () => {
 
       {/* Content Area */}
       <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
-        {reportTab === 'gstEstimator' && gstData && (
+        {loading && (
+          <AppLoader size="lg" label="Loading report analytics..." />
+        )}
+        {!loading && reportTab === 'gstEstimator' && gstData && (
           <div className="space-y-6 max-w-6xl mx-auto">
             {/* Header Title */}
             <div>
@@ -417,7 +421,7 @@ export const ReportsView: React.FC = () => {
           </div>
         )}
 
-        {reportTab === 'pnl' && pnlData && (
+        {!loading && reportTab === 'pnl' && pnlData && (
           <div className="space-y-6 max-w-2xl mx-auto">
             <div className="bg-[#FFFFFF] rounded-2xl border border-[#E5DFD7] p-6 shadow-2xs space-y-4">
               <h3 className="text-base font-bold text-[#222222] border-b border-[#E5DFD7] pb-3">
@@ -468,7 +472,7 @@ export const ReportsView: React.FC = () => {
           </div>
         )}
 
-        {reportTab === 'daybook' && daybookData && (
+        {!loading && reportTab === 'daybook' && daybookData && (
           <div className="bg-[#FFFFFF] rounded-2xl border border-[#E5DFD7] p-6 shadow-2xs space-y-4 max-w-4xl mx-auto">
             <h3 className="text-base font-bold text-[#222222] border-b border-[#E5DFD7] pb-3">
               Daily Cash & UPI Settlement Day Book ({daybookData.date})

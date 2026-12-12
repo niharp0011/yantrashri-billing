@@ -3,6 +3,7 @@ import { apiErrorResponse } from '@/lib/error-formatter';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { getSession } from '@/lib/auth/session';
+import { isAdminOrOwnerRole, normalizeRoleLower } from '@/lib/auth/roles';
 import { logAudit } from '@/lib/auth/audit';
 import { isMasterAdminEmail } from '@/lib/auth/bootstrap';
 
@@ -16,7 +17,7 @@ export async function PATCH(
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
-    if (session.role !== 'OWNER' && session.role !== 'ADMIN') {
+    if (!isAdminOrOwnerRole(session.role)) {
       return NextResponse.json(
         { error: 'Permission denied: Only Owners and Administrators can manage staff' },
         { status: 403 }
@@ -37,7 +38,7 @@ export async function PATCH(
     const isBuiltinSystemAccount = isMasterAdminEmail(targetUser.email);
     const isPrimaryAdmin =
       isBuiltinSystemAccount ||
-      targetUser.role === 'ADMIN' ||
+      isAdminOrOwnerRole(targetUser.role) ||
       targetUser.id === session?.userId;
 
     if (isBuiltinSystemAccount && (body.isBlocked === true || body.isActive === false || body.password)) {
@@ -59,8 +60,8 @@ export async function PATCH(
     if (typeof body.isActive === 'boolean') updateData.isActive = body.isActive;
     if (body.name) updateData.name = body.name.trim();
     if (body.phone !== undefined) updateData.phone = body.phone ? body.phone.trim() : null;
-    if (body.role && ['CASHIER', 'ADMIN'].includes(body.role.toUpperCase())) {
-      updateData.role = body.role.toUpperCase();
+    if (body.role && ['cashier', 'admin'].includes(normalizeRoleLower(body.role))) {
+      updateData.role = normalizeRoleLower(body.role) === 'admin' ? 'ADMIN' : 'CASHIER';
     }
     if (body.password) {
       if (body.password.length < 6) {
@@ -113,7 +114,7 @@ export async function DELETE(
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
-    if (session.role !== 'OWNER' && session.role !== 'ADMIN') {
+    if (!isAdminOrOwnerRole(session.role)) {
       return NextResponse.json(
         { error: 'Permission denied: Only Owners and Administrators can remove staff' },
         { status: 403 }

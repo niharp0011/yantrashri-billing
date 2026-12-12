@@ -10,9 +10,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Info,
-  Loader2,
   Plus,
 } from 'lucide-react';
+import { AppLoader } from '@/components/ui/AppLoader';
 import { posCache } from '@/lib/cache/posCache';
 import { parseSerializedBarcode, findProductForBarcode } from '@/lib/pos/barcode';
 import type { ScanAddResult } from './POSView';
@@ -597,7 +597,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                 className="px-3.5 py-2.5 rounded-md bg-[#A66A35] hover:bg-[#805025] text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs disabled:opacity-50 cursor-pointer transition-all shrink-0 active:scale-[0.98]"
               >
                 {isLookingUp ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <AppLoader size="sm" onDark />
                 ) : (
                   <Plus className="w-3.5 h-3.5" />
                 )}
@@ -670,7 +670,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                   className="px-3 py-1.5 rounded-md bg-[#F5ECE2] hover:bg-[#EADBC9] text-[#805025] border border-[#D4CCC0] font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-50 active:scale-[0.98]"
                 >
                   {isStartingCamera ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <AppLoader size="sm" />
                   ) : (
                     <Camera className="w-3.5 h-3.5" />
                   )}

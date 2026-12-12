@@ -7,6 +7,7 @@ import { signToken, PENDING_OTP_COOKIE } from '@/lib/auth/jwt';
 import { COOKIE_NAME } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/audit';
 import { ensureSystemUsersBootstrap, isMasterAdminEmail } from '@/lib/auth/bootstrap';
+import { isAdminOrOwnerRole, normalizeCanonicalRole, normalizeRoleLower } from '@/lib/auth/roles';
 import { checkRateLimit, resetRateLimit, getClientIp } from '@/lib/security/rate-limiter';
 
 export async function POST(request: Request) {
@@ -67,14 +68,16 @@ export async function POST(request: Request) {
     }
 
     const isYantrashriMaster = isMasterAdminEmail(cleanEmail);
-    const resolvedRequestedRole = (role || activeResult.activeRole || 'ADMIN').toString().toUpperCase();
+    const resolvedRequestedRoleLower = normalizeRoleLower(role || activeResult.activeRole || 'admin');
+    const activeRoleLower = normalizeRoleLower(activeResult.activeRole);
+    const dbRoleLower = normalizeRoleLower(user.role);
 
     // Dual-role resolution: Yantrashri Common Account can issue either ADMIN or CASHIER session
-    const effectiveRole: 'ADMIN' | 'CASHIER' = isYantrashriMaster
-      ? (resolvedRequestedRole === 'CASHIER' ? 'CASHIER' : 'ADMIN')
-      : (activeResult.activeRole === 'CASHIER' && (user.role === 'ADMIN' || user.role === 'OWNER'))
+    const effectiveRole: 'OWNER' | 'ADMIN' | 'CASHIER' = isYantrashriMaster
+      ? (resolvedRequestedRoleLower === 'cashier' ? 'CASHIER' : 'ADMIN')
+      : (activeRoleLower === 'cashier' && isAdminOrOwnerRole(dbRoleLower))
       ? 'CASHIER'
-      : (user.role as any);
+      : normalizeCanonicalRole(user.role);
 
     const token = await signToken({
       userId: user.id,

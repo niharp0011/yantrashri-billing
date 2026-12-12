@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useLanguage, LanguageSelector } from '@/lib/i18n/LanguageContext';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -43,7 +44,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({
 }) => {
   const { t } = useLanguage();
   const pathname = usePathname();
-  const isOwnerOrAdmin = userRole === 'OWNER' || userRole === 'ADMIN';
+  const isOwnerOrAdmin = isAdminOrOwnerRole(userRole);
 
   // Lock body scroll when mobile drawer is open
   useEffect(() => {

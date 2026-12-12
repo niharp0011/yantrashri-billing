@@ -9,6 +9,7 @@ import { CartRow, CartItem } from './CartRow';
 import { posCache } from '@/lib/cache/posCache';
 import { parseSerializedBarcode, findProductForBarcode } from '@/lib/pos/barcode';
 import { shareInvoicePdfOnWhatsApp } from '@/lib/whatsapp/shareInvoicePdf';
+import { AppLoader } from '@/components/ui/AppLoader';
 
 const ThermalReceiptModal = dynamic(
   () => import('./ThermalReceiptModal').then((m) => m.ThermalReceiptModal),
@@ -126,6 +127,8 @@ export const POSView: React.FC<{ profile: any; user: any }> = ({ profile, user }
   const [showThermalModal, setShowThermalModal] = useState(false);
   const [showBarcodeModal, setShowBarcodeModal] = useState(false);
   const [isFinalizing, setIsFinalizing] = useState(false);
+  const [isAddingCustomer, setIsAddingCustomer] = useState(false);
+  const [isSharingWhatsApp, setIsSharingWhatsApp] = useState(false);
 
   // Fetch customer list and pre-warm product cache for instant POS interactions
   useEffect(() => {
@@ -603,6 +606,7 @@ export const POSView: React.FC<{ profile: any; user: any }> = ({ profile, user }
       toast.error('Customer name is required');
       return;
     }
+    setIsAddingCustomer(true);
     try {
       const res = await fetch('/api/customers', {
         method: 'POST',
@@ -632,6 +636,8 @@ export const POSView: React.FC<{ profile: any; user: any }> = ({ profile, user }
       fetchCustomers();
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsAddingCustomer(false);
     }
   };
 
@@ -1540,7 +1546,10 @@ export const POSView: React.FC<{ profile: any; user: any }> = ({ profile, user }
             className="w-full py-3 px-4 rounded-md bg-[#A66A35] hover:bg-[#805025] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isFinalizing ? (
-              <span>{t('loading')}</span>
+              <>
+                <AppLoader size="sm" onDark />
+                <span>{t('loading')}</span>
+              </>
             ) : (
               <>
                 <CheckCircle className="w-4 h-4" />
@@ -1616,9 +1625,11 @@ export const POSView: React.FC<{ profile: any; user: any }> = ({ profile, user }
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs cursor-pointer"
+                  disabled={isAddingCustomer}
+                  className="px-4 py-1.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  Save & Select
+                  {isAddingCustomer && <AppLoader size="sm" onDark />}
+                  <span>{isAddingCustomer ? 'Saving...' : 'Save & Select'}</span>
                 </button>
               </div>
             </form>
@@ -1683,19 +1694,29 @@ export const POSView: React.FC<{ profile: any; user: any }> = ({ profile, user }
                 {confirmedInvoice.whatsappUrl ? (
                   <button
                     type="button"
-                    onClick={() =>
-                      shareInvoicePdfOnWhatsApp({
-                        invoiceId: confirmedInvoice.invoice.id,
-                        invoiceNumber: confirmedInvoice.invoice.invoiceNumber,
-                        whatsAppText: confirmedInvoice.whatsAppText || '',
-                        whatsAppUrl: confirmedInvoice.whatsappUrl,
-                      })
-                    }
-                    className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-md bg-[#F0FDF4] border border-[#BBF7D0] hover:bg-[#DCFCE7] text-[#1E6F50] text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                    disabled={isSharingWhatsApp}
+                    onClick={async () => {
+                      setIsSharingWhatsApp(true);
+                      try {
+                        await shareInvoicePdfOnWhatsApp({
+                          invoiceId: confirmedInvoice.invoice.id,
+                          invoiceNumber: confirmedInvoice.invoice.invoiceNumber,
+                          whatsAppText: confirmedInvoice.whatsAppText || '',
+                          whatsAppUrl: confirmedInvoice.whatsappUrl,
+                        });
+                      } finally {
+                        setIsSharingWhatsApp(false);
+                      }
+                    }}
+                    className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-md bg-[#F0FDF4] border border-[#BBF7D0] hover:bg-[#DCFCE7] text-[#1E6F50] text-xs font-semibold shadow-2xs transition-all disabled:opacity-60 cursor-pointer"
                     title="Share WhatsApp Receipt + Invoice PDF"
                   >
-                    <MessageSquare className="w-5 h-5 text-[#1E6F50]" />
-                    <span>WhatsApp + PDF</span>
+                    {isSharingWhatsApp ? (
+                      <AppLoader size="sm" />
+                    ) : (
+                      <MessageSquare className="w-5 h-5 text-[#1E6F50]" />
+                    )}
+                    <span>{isSharingWhatsApp ? 'Sharing...' : 'WhatsApp + PDF'}</span>
                   </button>
                 ) : (
                   <button

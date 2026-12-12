@@ -11,6 +11,8 @@ import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { useApp } from '@/lib/context/AppContext';
 import { Search, X, ShoppingCart, User, FileText, Boxes } from 'lucide-react';
 import { toast } from 'sonner';
+import { AppLoader } from '@/components/ui/AppLoader';
+import { isCashierRole } from '@/lib/auth/roles';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -46,7 +48,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   useEffect(() => {
     // If auth has resolved and user is not logged in, redirect to login page
     if (authInitialized && !user && pathname !== '/login') {
-      router.push('/login');
+      router.replace('/login');
+      return;
+    }
+
+    // Keep Cashiers out of Admin-only sections (/reports, /settings) without redirect loops
+    if (authInitialized && user && isCashierRole(user.role)) {
+      if (pathname === '/reports' || pathname === '/settings' || pathname === '/dashboard') {
+        router.replace('/pos');
+      }
     }
   }, [authInitialized, user, pathname, router]);
 
@@ -122,11 +132,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   if (!authInitialized && !user) {
     return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#FAF8F5] text-[#222222]">
-        <div className="w-10 h-10 rounded-md border-2 border-[#A66A35] border-t-transparent animate-spin mb-4" />
-        <div className="font-bold text-sm tracking-tight text-[#222222]">{t('brandName')} PRO</div>
-        <div className="text-xs text-[#626262] mt-1">Starting POS Terminal Engine...</div>
-      </div>
+      <AppLoader
+        size="lg"
+        fullScreen
+        label={`${t('brandName')} PRO`}
+        subLabel="Starting POS Terminal Engine..."
+      />
     );
   }
 

@@ -15,6 +15,7 @@ import {
   Check,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AppLoader } from '@/components/ui/AppLoader';
 
 interface ChatMessage {
   id: string;
@@ -693,13 +694,10 @@ export const FloatingChatPopup: React.FC = () => {
             {loading && (
               <div className="flex items-start gap-2">
                 <div className="w-6 h-6 rounded-md bg-[#F5ECE2] text-[#A66A35] flex items-center justify-center shrink-0 border border-[#E5DFD7] mt-0.5">
-                  <Sparkles className="w-3.5 h-3.5 animate-spin" />
+                  <AppLoader size="sm" />
                 </div>
                 <div className="p-2.5 bg-[#FFFFFF] border border-[#E5DFD7] rounded-2xl rounded-tl-xs shadow-2xs flex items-center gap-1.5 text-xs text-[#5C5852]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#A66A35] animate-bounce [animation-delay:-0.3s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#A66A35] animate-bounce [animation-delay:-0.15s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#A66A35] animate-bounce" />
-                  <span className="text-[10px] ml-1">Analyzing...</span>
+                  <span className="text-[10px]">Analyzing...</span>
                 </div>
               </div>
             )}
@@ -731,7 +729,7 @@ export const FloatingChatPopup: React.FC = () => {
                 disabled={loading || !inputQuery.trim()}
                 className="py-2 px-3 rounded-xl bg-[#A66A35] hover:bg-[#805025] text-white font-bold text-xs flex items-center gap-1 shadow-2xs disabled:opacity-50 transition-all cursor-pointer shrink-0"
               >
-                <Send data-testid="copilot-send-btn" className="w-3.5 h-3.5" />
+                {loading ? <AppLoader size="sm" onDark /> : <Send data-testid="copilot-send-btn" className="w-3.5 h-3.5" />}
               </button>
             </form>
           </div>

@@ -40,6 +40,8 @@ import { MasterDataSection } from './MasterDataSection';
 import { RecycleBinSection } from './RecycleBinSection';
 import { ActionConfirmModal } from '@/components/common/ActionConfirmModal';
 import { validateUserOnboardingInput } from '@/lib/validation/onboarding';
+import { AppLoader } from '@/components/ui/AppLoader';
+import { isAdminOrOwnerRole, isCashierRole, normalizeRoleLower } from '@/lib/auth/roles';
 
 export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void }> = ({
   profile,
@@ -82,6 +84,7 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
   });
 
   const [loading, setLoading] = useState(false);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
   const [restoring, setRestoring] = useState(false);
 
@@ -218,6 +221,35 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
       toast.error(err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDownloadBackup = async () => {
+    if (downloadingBackup) return;
+    setDownloadingBackup(true);
+    try {
+      const res = await fetch('/api/settings/backup');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to download backup snapshot');
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const match = disposition.match(/filename="?([^"]+)"?/i);
+      const filename = match?.[1] || `Yantrashri_Backup_${new Date().toISOString().split('T')[0]}.enc.json`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast.success('Encrypted backup downloaded');
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setDownloadingBackup(false);
     }
   };
 
@@ -369,8 +401,7 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
     return (
       Boolean(user.isMasterAccount) ||
       user.id === currentUser?.id ||
-      user.role === 'ADMIN' ||
-      user.role === 'OWNER'
+      isAdminOrOwnerRole(user.role)
     );
   };
 
@@ -381,14 +412,14 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
       (u.phone && u.phone.includes(staffSearch));
 
     if (staffRoleFilter === 'ALL') return matchesSearch;
-    if (staffRoleFilter === 'CASHIER') return matchesSearch && u.role === 'CASHIER';
-    if (staffRoleFilter === 'ADMIN') return matchesSearch && (u.role === 'ADMIN' || u.role === 'OWNER');
+    if (staffRoleFilter === 'CASHIER') return matchesSearch && isCashierRole(u.role);
+    if (staffRoleFilter === 'ADMIN') return matchesSearch && isAdminOrOwnerRole(u.role);
     return matchesSearch;
   });
 
   const totalStaffCount = staffUsers.length;
-  const activeCashiersCount = staffUsers.filter((u) => u.role === 'CASHIER' && !u.isBlocked).length;
-  const adminCount = staffUsers.filter((u) => (u.role === 'ADMIN' || u.role === 'OWNER') && !u.isBlocked).length;
+  const activeCashiersCount = staffUsers.filter((u) => isCashierRole(u.role) && !u.isBlocked).length;
+  const adminCount = staffUsers.filter((u) => isAdminOrOwnerRole(u.role) && !u.isBlocked).length;
   const blockedCount = staffUsers.filter((u) => u.isBlocked).length;
 
   return (
@@ -681,8 +712,8 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
                     <tbody className="divide-y divide-[#E5DFD7]">
                       {loadingStaff ? (
                         <tr>
-                          <td colSpan={6} className="py-8 text-center text-[#5C5852]">
-                            Loading staff accounts...
+                          <td colSpan={6} className="p-0">
+                            <AppLoader size="lg" label="Loading staff accounts..." />
                           </td>
                         </tr>
                       ) : filteredStaff.length === 0 ? (
@@ -706,7 +737,7 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
                               <td className="py-3 px-4">
                                 <div className="flex items-center gap-3">
                                   <div
-                                    className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs uppercase border ${u.role === 'OWNER' || u.role === 'ADMIN'
+                                    className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs uppercase border ${isAdminOrOwnerRole(u.role)
                                       ? 'bg-[#F5ECE2] text-[#A66A35] border-[#D4CCC0]'
                                       : 'bg-[#F2EEE8] text-[#5C5852] border-[#E5DFD7]'
                                       }`}
@@ -729,10 +760,10 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
 
                               {/* Role */}
                               <td className="py-3 px-4">
-                                {u.role === 'OWNER' || u.role === 'ADMIN' ? (
+                                {isAdminOrOwnerRole(u.role) ? (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#F5ECE2] text-[#805025] border border-[#E5DFD7]">
                                     <Shield className="w-3 h-3 text-[#A66A35]" />
-                                    <span>{u.role === 'OWNER' ? 'Shop Owner' : 'Administrator'}</span>
+                                    <span>{normalizeRoleLower(u.role) === 'owner' ? 'Shop Owner' : 'Administrator'}</span>
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#F2EEE8] text-[#5C5852] border border-[#E5DFD7]">
@@ -792,7 +823,9 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
                                         } disabled:opacity-50`}
                                       title={u.isBlocked ? 'Unblock user' : 'Block user from POS & login'}
                                     >
-                                      {u.isBlocked ? (
+                                      {isActing ? (
+                                        <AppLoader size="sm" />
+                                      ) : u.isBlocked ? (
                                         <>
                                           <Unlock className="w-3 h-3" />
                                           <span>Unblock</span>
@@ -1038,9 +1071,10 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
                   <button
                     type="submit"
                     disabled={loading}
-                    className="mt-4 px-6 py-2.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all active:scale-98 cursor-pointer"
+                    className="mt-4 px-6 py-2.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all active:scale-98 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
                   >
-                    {loading ? t('loading') : t('save')}
+                    {loading && <AppLoader size="sm" onDark />}
+                    <span>{loading ? t('loading') : t('save')}</span>
                   </button>
                 </div>
               )}
@@ -1079,9 +1113,10 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
                   <button
                     type="submit"
                     disabled={loading}
-                    className="mt-4 px-6 py-2.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all active:scale-98 cursor-pointer"
+                    className="mt-4 px-6 py-2.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all active:scale-98 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
                   >
-                    {loading ? t('loading') : t('save')}
+                    {loading && <AppLoader size="sm" onDark />}
+                    <span>{loading ? t('loading') : t('save')}</span>
                   </button>
                 </div>
               )}
@@ -1137,9 +1172,10 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
                   <button
                     type="submit"
                     disabled={loading}
-                    className="mt-4 px-6 py-2.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all active:scale-98 cursor-pointer"
+                    className="mt-4 px-6 py-2.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all active:scale-98 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
                   >
-                    {loading ? t('loading') : t('save')}
+                    {loading && <AppLoader size="sm" onDark />}
+                    <span>{loading ? t('loading') : t('save')}</span>
                   </button>
                 </div>
               )}
@@ -1226,9 +1262,10 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
                   <button
                     type="submit"
                     disabled={loading}
-                    className="mt-4 px-6 py-2.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all active:scale-98 cursor-pointer"
+                    className="mt-4 px-6 py-2.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all active:scale-98 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
                   >
-                    {loading ? t('loading') : t('save')}
+                    {loading && <AppLoader size="sm" onDark />}
+                    <span>{loading ? t('loading') : t('save')}</span>
                   </button>
                 </div>
               )}
@@ -1244,14 +1281,15 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
                     <p className="text-[#5C5852] text-xs">
                       Exports your complete database (business profile, products, stock, godowns, masters, invoices, purchases, returns, expenses, customer/supplier Khata ledgers) into a secure encrypted backup file.
                     </p>
-                    <a
-                      href="/api/settings/backup"
-                      download
-                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all active:scale-98"
+                    <button
+                      type="button"
+                      disabled={downloadingBackup}
+                      onClick={handleDownloadBackup}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
                     >
-                      <Download className="w-4 h-4" />
-                      <span>Download Encrypted Backup</span>
-                    </a>
+                      {downloadingBackup ? <AppLoader size="sm" onDark /> : <Download className="w-4 h-4" />}
+                      <span>{downloadingBackup ? 'Preparing Backup...' : 'Download Encrypted Backup'}</span>
+                    </button>
                   </div>
 
                   <div className="space-y-3 pt-4 border-t border-[#E5DFD7]">
@@ -1270,9 +1308,10 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
                         type="button"
                         disabled={restoring}
                         onClick={handleRestoreBackup}
-                        className="px-5 py-2 bg-[#B91C1C] hover:bg-[#991B1B] disabled:opacity-60 text-white font-bold rounded-md shadow-2xs transition-all cursor-pointer"
+                        className="px-5 py-2 bg-[#B91C1C] hover:bg-[#991B1B] disabled:opacity-60 text-white font-bold rounded-md shadow-2xs transition-all inline-flex items-center gap-2 cursor-pointer"
                       >
-                        {restoring ? 'Restoring Database...' : 'Confirm Restore Database'}
+                        {restoring && <AppLoader size="sm" onDark />}
+                        <span>{restoring ? 'Restoring Database...' : 'Confirm Restore Database'}</span>
                       </button>
                     )}
                   </div>
@@ -1478,9 +1517,10 @@ export const SettingsView: React.FC<{ profile: any; onProfileUpdated: () => void
                 <button
                   type="submit"
                   disabled={isSubmittingStaff}
-                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs transition-all disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  {isSubmittingStaff ? 'Creating Account...' : 'Create Account'}
+                  {isSubmittingStaff && <AppLoader size="sm" onDark />}
+                  <span>{isSubmittingStaff ? 'Creating Account...' : 'Create Account'}</span>
                 </button>
               </div>
             </form>

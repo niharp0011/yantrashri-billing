@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { SearchableSelect, SelectOption } from '@/components/ui/SearchableSelect';
 import { ActionConfirmModal } from '@/components/common/ActionConfirmModal';
+import { AppLoader } from '@/components/ui/AppLoader';
 import { PackagePlus, Plus, Search, FileText, Truck, X, Pencil, Trash2, AlertTriangle, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -51,6 +52,8 @@ export const PurchasesView: React.FC = () => {
   // Delete State
   const [purchaseToDelete, setPurchaseToDelete] = useState<any | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isSavingSupplier, setIsSavingSupplier] = useState(false);
 
   useEffect(() => {
     fetchPurchases();
@@ -125,6 +128,7 @@ export const PurchasesView: React.FC = () => {
       return;
     }
 
+    setIsCreating(true);
     try {
       const res = await fetch('/api/purchases', {
         method: 'POST',
@@ -151,6 +155,8 @@ export const PurchasesView: React.FC = () => {
       fetchPurchases();
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -234,6 +240,7 @@ export const PurchasesView: React.FC = () => {
       return;
     }
 
+    setIsSavingSupplier(true);
     try {
       const res = await fetch('/api/suppliers', {
         method: 'POST',
@@ -254,6 +261,8 @@ export const PurchasesView: React.FC = () => {
       setSupplierName(data.supplier.name);
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsSavingSupplier(false);
     }
   };
 
@@ -364,8 +373,8 @@ export const PurchasesView: React.FC = () => {
               <tbody className="divide-y divide-[#E5DFD7]">
                 {loading ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-[#5C5852]">
-                      Loading purchases...
+                    <td colSpan={9} className="p-0">
+                      <AppLoader size="lg" label="Loading purchases..." />
                     </td>
                   </tr>
                 ) : purchases.length === 0 ? (
@@ -591,9 +600,11 @@ export const PurchasesView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs transition-colors cursor-pointer"
+                  disabled={isCreating}
+                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs transition-colors disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  Confirm Purchase & Update Stock
+                  {isCreating && <AppLoader size="sm" onDark />}
+                  <span>{isCreating ? 'Saving...' : 'Confirm Purchase & Update Stock'}</span>
                 </button>
               </div>
             </form>
@@ -727,9 +738,10 @@ export const PurchasesView: React.FC = () => {
                 <button
                   type="submit"
                   disabled={isUpdating}
-                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
                 >
-                  {isUpdating ? 'Saving...' : 'Save Changes'}
+                  {isUpdating && <AppLoader size="sm" onDark />}
+                  <span>{isUpdating ? 'Saving...' : 'Save Changes'}</span>
                 </button>
               </div>
             </form>
@@ -835,9 +847,11 @@ export const PurchasesView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs"
+                  disabled={isSavingSupplier}
+                  className="px-4 py-1.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  Save Supplier
+                  {isSavingSupplier && <AppLoader size="sm" onDark />}
+                  <span>{isSavingSupplier ? 'Saving...' : 'Save Supplier'}</span>
                 </button>
               </div>
             </form>

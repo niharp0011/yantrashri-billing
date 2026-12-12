@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { SearchableSelect, SelectOption } from '@/components/ui/SearchableSelect';
 import { ActionConfirmModal } from '@/components/common/ActionConfirmModal';
+import { AppLoader } from '@/components/ui/AppLoader';
 import {
   Wallet,
   Plus,
@@ -46,6 +47,8 @@ export const ExpensesView: React.FC<{ profile: any }> = ({ profile }) => {
   const [copied, setCopied] = useState(false);
   const [expenseToDelete, setExpenseToDelete] = useState<any | null>(null);
   const [isDeletingExpense, setIsDeletingExpense] = useState(false);
+  const [isSavingExpense, setIsSavingExpense] = useState(false);
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -189,6 +192,7 @@ export const ExpensesView: React.FC<{ profile: any }> = ({ profile }) => {
       return;
     }
 
+    setIsSavingExpense(true);
     try {
       const isEditing = Boolean(editingExpense);
       const url = isEditing ? `/api/expenses/${editingExpense.id}` : '/api/expenses';
@@ -224,6 +228,8 @@ export const ExpensesView: React.FC<{ profile: any }> = ({ profile }) => {
       fetchExpenses();
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsSavingExpense(false);
     }
   };
 
@@ -251,6 +257,7 @@ export const ExpensesView: React.FC<{ profile: any }> = ({ profile }) => {
     e.preventDefault();
     if (!newCategoryName.trim()) return;
 
+    setIsSavingCategory(true);
     try {
       const res = await fetch('/api/masters/expense-categories', {
         method: 'POST',
@@ -267,6 +274,8 @@ export const ExpensesView: React.FC<{ profile: any }> = ({ profile }) => {
       setFormData((prev) => ({ ...prev, category: data.category?.name || newCategoryName }));
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsSavingCategory(false);
     }
   };
 
@@ -550,8 +559,8 @@ export const ExpensesView: React.FC<{ profile: any }> = ({ profile }) => {
             <tbody className="divide-y divide-[#E5DFD7]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-[#5C5852]">
-                    Loading expense records...
+                  <td colSpan={6} className="p-0">
+                    <AppLoader size="lg" label="Loading expense records..." />
                   </td>
                 </tr>
               ) : filteredExpenses.length === 0 ? (
@@ -737,9 +746,11 @@ export const ExpensesView: React.FC<{ profile: any }> = ({ profile }) => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs transition-colors cursor-pointer"
+                  disabled={isSavingExpense}
+                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs transition-colors disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  {editingExpense ? 'Update Expense' : 'Save Expense'}
+                  {isSavingExpense && <AppLoader size="sm" onDark />}
+                  <span>{isSavingExpense ? 'Saving...' : editingExpense ? 'Update Expense' : 'Save Expense'}</span>
                 </button>
               </div>
             </form>
@@ -824,9 +835,11 @@ export const ExpensesView: React.FC<{ profile: any }> = ({ profile }) => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs"
+                  disabled={isSavingCategory}
+                  className="px-4 py-1.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  Create Category
+                  {isSavingCategory && <AppLoader size="sm" onDark />}
+                  <span>{isSavingCategory ? 'Creating...' : 'Create Category'}</span>
                 </button>
               </div>
             </form>

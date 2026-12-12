@@ -7,6 +7,8 @@ import { generateWhatsAppWebUrl, formatWhatsAppInvoiceMessage } from '@/lib/what
 import { shareInvoicePdfOnWhatsApp } from '@/lib/whatsapp/shareInvoicePdf';
 import { ThermalReceiptModal } from '../pos/ThermalReceiptModal';
 import { ActionConfirmModal } from '@/components/common/ActionConfirmModal';
+import { AppLoader } from '@/components/ui/AppLoader';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import {
   FileText,
   Search,
@@ -71,6 +73,9 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
   const [isDeletingInvoice, setIsDeletingInvoice] = useState(false);
   const [invoiceToCancel, setInvoiceToCancel] = useState<any | null>(null);
   const [isCancellingInvoice, setIsCancellingInvoice] = useState(false);
+  const [convertingId, setConvertingId] = useState<string | null>(null);
+  const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
+  const [sharingWhatsAppId, setSharingWhatsAppId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchInvoices();
@@ -96,6 +101,7 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
 
   // Convert Estimate to Tax Invoice
   const handleConvertEstimate = async (id: string) => {
+    setConvertingId(id);
     try {
       const res = await fetch(`/api/invoices/${id}`, {
         method: 'PUT',
@@ -110,6 +116,8 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
       fetchInvoices();
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setConvertingId(null);
     }
   };
 
@@ -233,6 +241,7 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
       inv.customerEmail = email;
     }
 
+    setSendingEmailId(inv.id);
     try {
       toast.loading(`Sending A4 PDF invoice to ${inv.customerEmail}...`);
       const res = await fetch(`/api/invoices/${inv.id}/email`, {
@@ -249,6 +258,8 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
     } catch (err: any) {
       toast.dismiss();
       toast.error(err.message);
+    } finally {
+      setSendingEmailId(null);
     }
   };
 
@@ -259,45 +270,50 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
       return;
     }
 
-    const businessAddress = [
-      profile?.address,
-      [profile?.city, profile?.pincode].filter(Boolean).join(' - '),
-    ]
-      .filter(Boolean)
-      .join(', ');
+    setSharingWhatsAppId(inv.id);
+    try {
+      const businessAddress = [
+        profile?.address,
+        [profile?.city, profile?.pincode].filter(Boolean).join(' - '),
+      ]
+        .filter(Boolean)
+        .join(', ');
 
-    const text = formatWhatsAppInvoiceMessage({
-      customerName: inv.customerName,
-      customerPhone: inv.customerPhone,
-      invoiceNumber: inv.invoiceNumber,
-      invoiceType: inv.invoiceType,
-      date: new Date(inv.date).toLocaleDateString('en-IN'),
-      subTotal: inv.subTotal,
-      taxTotal: inv.taxTotal,
-      extraCharges: inv.extraCharges,
-      discountTotal: inv.discountTotal,
-      grandTotal: inv.grandTotal,
-      paidAmount: inv.paidAmount,
-      balanceAmount: inv.balanceAmount,
-      businessName: profile?.name || profile?.businessName || '',
-      businessAddress,
-      businessPhone: profile?.phone || '',
-      businessEmail: profile?.email || '',
-      businessGstin: profile?.gstin || '',
-      items: (inv.items || []).map((i: any) => ({
-        name: i.productName || 'Item',
-        qty: i.quantity || 1,
-        total: i.totalAmount || 0,
-      })),
-    });
+      const text = formatWhatsAppInvoiceMessage({
+        customerName: inv.customerName,
+        customerPhone: inv.customerPhone,
+        invoiceNumber: inv.invoiceNumber,
+        invoiceType: inv.invoiceType,
+        date: new Date(inv.date).toLocaleDateString('en-IN'),
+        subTotal: inv.subTotal,
+        taxTotal: inv.taxTotal,
+        extraCharges: inv.extraCharges,
+        discountTotal: inv.discountTotal,
+        grandTotal: inv.grandTotal,
+        paidAmount: inv.paidAmount,
+        balanceAmount: inv.balanceAmount,
+        businessName: profile?.name || profile?.businessName || '',
+        businessAddress,
+        businessPhone: profile?.phone || '',
+        businessEmail: profile?.email || '',
+        businessGstin: profile?.gstin || '',
+        items: (inv.items || []).map((i: any) => ({
+          name: i.productName || 'Item',
+          qty: i.quantity || 1,
+          total: i.totalAmount || 0,
+        })),
+      });
 
-    const url = generateWhatsAppWebUrl(inv.customerPhone, text);
-    await shareInvoicePdfOnWhatsApp({
-      invoiceId: inv.id,
-      invoiceNumber: inv.invoiceNumber,
-      whatsAppText: text,
-      whatsAppUrl: url,
-    });
+      const url = generateWhatsAppWebUrl(inv.customerPhone, text);
+      await shareInvoicePdfOnWhatsApp({
+        invoiceId: inv.id,
+        invoiceNumber: inv.invoiceNumber,
+        whatsAppText: text,
+        whatsAppUrl: url,
+      });
+    } finally {
+      setSharingWhatsAppId(null);
+    }
   };
 
   // Parse payment history entries cleanly
@@ -451,8 +467,8 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
             <tbody className="divide-y divide-[#E5DFD7]">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-[#5C5852]">
-                    Loading invoices...
+                  <td colSpan={10} className="p-0">
+                    <AppLoader size="lg" label="Loading invoices..." />
                   </td>
                 </tr>
               ) : invoices.length === 0 ? (
@@ -470,7 +486,7 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
                   // Step 1: Role-based edit limit calculation & Cashier edit toggle
                   const maxEditMinutes = profile?.invoiceEditWindowMinutes ?? 10;
                   const elapsedMinutes = (Date.now() - new Date(inv.createdAt).getTime()) / (1000 * 60);
-                  const isOwnerOrAdmin = user?.role === 'OWNER' || user?.role === 'ADMIN';
+                  const isOwnerOrAdmin = isAdminOrOwnerRole(user?.role);
                   const cashierAllowed = profile?.allowCashierInvoiceEdit !== false;
                   const canEdit = !isCancelled && (isOwnerOrAdmin || (cashierAllowed && elapsedMinutes <= maxEditMinutes));
                   const remainingMinutes = Math.max(0, Math.ceil(maxEditMinutes - elapsedMinutes));
@@ -561,12 +577,13 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
                           {isEstimate && (
                             <button
                               type="button"
+                              disabled={convertingId === inv.id}
                               onClick={() => handleConvertEstimate(inv.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#A66A35] hover:bg-[#805025] text-white font-bold text-[10px] shadow-2xs transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#A66A35] hover:bg-[#805025] text-white font-bold text-[10px] shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
                               title="1-Click Convert to Final Tax Invoice"
                             >
-                              <ArrowRight className="w-3 h-3" />
-                              <span>Convert</span>
+                              {convertingId === inv.id ? <AppLoader size="sm" onDark /> : <ArrowRight className="w-3 h-3" />}
+                              <span>{convertingId === inv.id ? 'Converting...' : 'Convert'}</span>
                             </button>
                           )}
 
@@ -597,11 +614,12 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
                           {/* WhatsApp Resend */}
                           <button
                             type="button"
+                            disabled={sharingWhatsAppId === inv.id}
                             onClick={() => handleSendWhatsApp(inv)}
-                            className="p-1.5 rounded-md text-[#5C5852] hover:text-[#1E6F50] hover:bg-[#ECFDF5] transition-colors cursor-pointer"
+                            className="p-1.5 rounded-md text-[#5C5852] hover:text-[#1E6F50] hover:bg-[#ECFDF5] transition-colors disabled:opacity-50 inline-flex items-center justify-center cursor-pointer"
                             title="Send WhatsApp"
                           >
-                            <MessageSquare className="w-3.5 h-3.5" />
+                            {sharingWhatsAppId === inv.id ? <AppLoader size="sm" /> : <MessageSquare className="w-3.5 h-3.5" />}
                           </button>
 
                           {/* Edit Invoice Button with Role-Based Window Limit & Permission Toggle */}
@@ -641,15 +659,16 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
                           {/* Email Resend */}
                           <button
                             type="button"
+                            disabled={sendingEmailId === inv.id}
                             onClick={() => handleSendEmail(inv)}
-                            className="p-1.5 rounded-md text-[#5C5852] hover:text-[#A66A35] hover:bg-[#F5ECE2] transition-colors cursor-pointer"
+                            className="p-1.5 rounded-md text-[#5C5852] hover:text-[#A66A35] hover:bg-[#F5ECE2] transition-colors disabled:opacity-50 inline-flex items-center justify-center cursor-pointer"
                             title="Send Email PDF"
                           >
-                            <Mail className="w-3.5 h-3.5" />
+                            {sendingEmailId === inv.id ? <AppLoader size="sm" /> : <Mail className="w-3.5 h-3.5" />}
                           </button>
 
                           {/* Cancel Invoice (Owner/Admin) */}
-                          {!isCancelled && (user?.role === 'OWNER' || user?.role === 'ADMIN') && (
+                          {!isCancelled && isOwnerOrAdmin && (
                             <button
                               type="button"
                               onClick={() => setInvoiceToCancel(inv)}
@@ -685,7 +704,7 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
         {/* Mobile Summary Cards (< md) */}
         <div className="md:hidden space-y-3">
           {loading ? (
-            <div className="py-12 text-center text-[#5C5852] text-xs">Loading invoices...</div>
+            <AppLoader size="lg" label="Loading invoices..." />
           ) : invoices.length === 0 ? (
             <div className="py-12 text-center text-[#5C5852] text-xs">No invoice records found.</div>
           ) : (
@@ -778,11 +797,12 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
                       </a>
                       <button
                         type="button"
+                        disabled={sharingWhatsAppId === inv.id}
                         onClick={() => handleSendWhatsApp(inv)}
-                        className="p-1.5 rounded-md text-[#5C5852] hover:bg-[#ECFDF5]"
+                        className="p-1.5 rounded-md text-[#5C5852] hover:bg-[#ECFDF5] disabled:opacity-50 inline-flex items-center justify-center"
                         title="Send WhatsApp"
                       >
-                        <MessageSquare className="w-4 h-4 text-[#1E6F50]" />
+                        {sharingWhatsAppId === inv.id ? <AppLoader size="sm" /> : <MessageSquare className="w-4 h-4 text-[#1E6F50]" />}
                       </button>
                     </div>
                   </div>
@@ -892,9 +912,10 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
                 <button
                   type="submit"
                   disabled={isSettling}
-                  className="px-4 py-1.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs cursor-pointer"
+                  className="px-4 py-1.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-md shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  {isSettling ? 'Settling...' : 'Confirm Payment'}
+                  {isSettling && <AppLoader size="sm" onDark />}
+                  <span>{isSettling ? 'Settling...' : 'Confirm Payment'}</span>
                 </button>
               </div>
             </form>
@@ -1119,9 +1140,10 @@ export const InvoicesView: React.FC<{ profile: any; user: any }> = ({ profile, u
                   <button
                     type="submit"
                     disabled={isSavingEdit}
-                    className="px-4 py-1.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs transition-colors cursor-pointer"
+                    className="px-4 py-1.5 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs transition-colors disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    {isSavingEdit ? 'Saving...' : 'Save Changes'}
+                    {isSavingEdit && <AppLoader size="sm" onDark />}
+                    <span>{isSavingEdit ? 'Saving...' : 'Save Changes'}</span>
                   </button>
                 </div>
               </div>

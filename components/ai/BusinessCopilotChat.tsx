@@ -19,6 +19,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AppLoader } from '@/components/ui/AppLoader';
 
 export interface ChatMessage {
   id: string;
@@ -450,14 +451,9 @@ export const BusinessCopilotChat: React.FC<BusinessCopilotChatProps> = ({
         {loading && (
           <div className="flex items-start gap-2.5">
             <div className="w-7 h-7 rounded-lg bg-[#F5ECE2] text-[#A66A35] flex items-center justify-center shrink-0 border border-[#E5DFD7] mt-0.5">
-              <Sparkles className="w-3.5 h-3.5 animate-spin" />
+              <AppLoader size="sm" />
             </div>
             <div className="p-3 bg-[#FFFFFF] border border-[#E5DFD7] rounded-2xl rounded-tl-xs shadow-2xs flex items-center gap-2 text-xs text-[#5C5852]">
-              <div className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#A66A35] animate-bounce [animation-delay:-0.3s]" />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#A66A35] animate-bounce [animation-delay:-0.15s]" />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#A66A35] animate-bounce" />
-              </div>
               <span className="text-[11px] font-medium text-[#5C5852]">
                 Analyzing live transactions & calculating margins...
               </span>
@@ -490,8 +486,8 @@ export const BusinessCopilotChat: React.FC<BusinessCopilotChatProps> = ({
             disabled={loading || !inputQuery.trim()}
             className="py-2.5 px-4 rounded-xl bg-[#A66A35] hover:bg-[#805025] text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs disabled:opacity-50 transition-all cursor-pointer shrink-0"
           >
-            <Send className="w-3.5 h-3.5" />
-            <span>Send</span>
+            {loading ? <AppLoader size="sm" onDark /> : <Send className="w-3.5 h-3.5" />}
+            <span>{loading ? 'Sending...' : 'Send'}</span>
           </button>
         </form>
       </div>

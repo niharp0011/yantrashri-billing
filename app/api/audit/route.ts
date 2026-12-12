@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/error-formatter';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth/session';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 
 export async function GET(request: Request) {
   try {
     const session = await getSession(request);
-    if (!session || (session.role !== 'OWNER' && session.role !== 'ADMIN')) {
+    if (!session || !isAdminOrOwnerRole(session.role)) {
       return NextResponse.json({ error: 'Permission denied: Only Owners/Admins can view security logs' }, { status: 403 });
     }
 

@@ -5,6 +5,7 @@ import { useLanguage } from '@/lib/i18n/LanguageContext';
 import { BarcodeStickerModal } from './BarcodeStickerModal';
 import { SearchableSelect, SelectOption } from '@/components/ui/SearchableSelect';
 import { ActionConfirmModal } from '@/components/common/ActionConfirmModal';
+import { AppLoader } from '@/components/ui/AppLoader';
 import {
   Boxes,
   Plus,
@@ -45,6 +46,10 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
   const [isSkuManual, setIsSkuManual] = useState(false);
   const [productToDelete, setProductToDelete] = useState<any | null>(null);
   const [isDeletingProduct, setIsDeletingProduct] = useState(false);
+  const [isSavingProduct, setIsSavingProduct] = useState(false);
+  const [isAdjustingStock, setIsAdjustingStock] = useState(false);
+  const [isTransferringStock, setIsTransferringStock] = useState(false);
+  const [isSavingQuickMaster, setIsSavingQuickMaster] = useState(false);
 
   // Quick-Add Master Modals
   const [showQuickUnitModal, setShowQuickUnitModal] = useState(false);
@@ -233,6 +238,7 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
       return;
     }
 
+    setIsSavingProduct(true);
     try {
       const isEditing = Boolean(editingProduct);
       const url = isEditing ? `/api/products/${editingProduct.id}` : '/api/products';
@@ -270,6 +276,8 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
       fetchProducts();
     } catch (err: any) {
       toast.error(getCleanErrorMessage(err, 'Failed to save product. Please check the fields and try again.'));
+    } finally {
+      setIsSavingProduct(false);
     }
   };
 
@@ -318,6 +326,7 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
       return;
     }
 
+    setIsAdjustingStock(true);
     try {
       const res = await fetch('/api/inventory/adjustment', {
         method: 'POST',
@@ -338,6 +347,8 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
       fetchProducts();
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsAdjustingStock(false);
     }
   };
 
@@ -363,6 +374,7 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
       return;
     }
 
+    setIsTransferringStock(true);
     try {
       const res = await fetch('/api/inventory/transfer', {
         method: 'POST',
@@ -383,6 +395,8 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
       fetchProducts();
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsTransferringStock(false);
     }
   };
 
@@ -390,6 +404,7 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
   const handleQuickAddUnit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickUnitData.code || !quickUnitData.name) return;
+    setIsSavingQuickMaster(true);
     try {
       const res = await fetch('/api/masters/units', {
         method: 'POST',
@@ -406,12 +421,15 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
       setFormData((prev) => ({ ...prev, unit: data.unit.code }));
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsSavingQuickMaster(false);
     }
   };
 
   const handleQuickAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickCatData.name) return;
+    setIsSavingQuickMaster(true);
     try {
       const res = await fetch('/api/masters/categories', {
         method: 'POST',
@@ -428,12 +446,15 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
       setFormData((prev) => ({ ...prev, category: data.category.name }));
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsSavingQuickMaster(false);
     }
   };
 
   const handleQuickAddGodown = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickGodownData.name) return;
+    setIsSavingQuickMaster(true);
     try {
       const res = await fetch('/api/masters/godowns', {
         method: 'POST',
@@ -452,12 +473,15 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
       }
     } catch (err: any) {
       toast.error(getCleanErrorMessage(err, 'Failed to add godown'));
+    } finally {
+      setIsSavingQuickMaster(false);
     }
   };
 
   const handleQuickAddReason = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickReasonData.name) return;
+    setIsSavingQuickMaster(true);
     try {
       const res = await fetch('/api/masters/adjustment-reasons', {
         method: 'POST',
@@ -474,6 +498,8 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
       setAdjReason(data.reason.name);
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsSavingQuickMaster(false);
     }
   };
 
@@ -718,8 +744,8 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
             <tbody className="divide-y divide-[#E5DFD7]">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-[#5C5852]">
-                    Loading products...
+                  <td colSpan={10} className="p-0">
+                    <AppLoader size="lg" label="Loading products..." />
                   </td>
                 </tr>
               ) : products.length === 0 ? (
@@ -835,7 +861,7 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
         {/* Mobile Product Cards (< md) */}
         <div className="md:hidden space-y-3">
           {loading ? (
-            <div className="py-12 text-center text-[#5C5852] text-xs">Loading products...</div>
+            <AppLoader size="lg" label="Loading products..." />
           ) : products.length === 0 ? (
             <div className="py-12 text-center text-[#5C5852] text-xs">No products matched your search or filters.</div>
           ) : (
@@ -1193,9 +1219,11 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs transition-colors cursor-pointer"
+                  disabled={isSavingProduct}
+                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs transition-colors disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  {t('save')}
+                  {isSavingProduct && <AppLoader size="sm" onDark />}
+                  <span>{isSavingProduct ? 'Saving...' : t('save')}</span>
                 </button>
               </div>
             </form>
@@ -1316,10 +1344,11 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
                 </button>
                 <button
                   type="submit"
-                  disabled={numericAdjQty <= 0 || (adjType === 'REDUCE' && projectedAdjStock < 0)}
-                  className="px-5 py-2 bg-[#B45309] hover:bg-[#92400E] disabled:bg-[#D4CCC0] text-white font-bold rounded-lg shadow-2xs transition-colors cursor-pointer"
+                  disabled={isAdjustingStock || numericAdjQty <= 0 || (adjType === 'REDUCE' && projectedAdjStock < 0)}
+                  className="px-5 py-2 bg-[#B45309] hover:bg-[#92400E] disabled:bg-[#D4CCC0] text-white font-bold rounded-lg shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  Confirm Adjustment
+                  {isAdjustingStock && <AppLoader size="sm" onDark />}
+                  <span>{isAdjustingStock ? 'Adjusting...' : 'Confirm Adjustment'}</span>
                 </button>
               </div>
             </form>
@@ -1428,13 +1457,15 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
                 <button
                   type="submit"
                   disabled={
+                    isTransferringStock ||
                     numericTransQty <= 0 ||
                     transFromId === transToId ||
                     (selectedTransProduct && numericTransQty > selectedTransProduct.currentStock)
                   }
-                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] disabled:bg-[#D4CCC0] text-white font-bold rounded-lg shadow-2xs transition-colors cursor-pointer"
+                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] disabled:bg-[#D4CCC0] text-white font-bold rounded-lg shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  Transfer Stock
+                  {isTransferringStock && <AppLoader size="sm" onDark />}
+                  <span>{isTransferringStock ? 'Transferring...' : 'Transfer Stock'}</span>
                 </button>
               </div>
             </form>
@@ -1475,8 +1506,9 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
                 <button type="button" onClick={() => setShowQuickUnitModal(false)} className="px-3 py-1.5 border border-[#D4CCC0] rounded-md">
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-1.5 bg-[#A66A35] text-white font-bold rounded-md">
-                  Add Unit
+                <button type="submit" disabled={isSavingQuickMaster} className="px-4 py-1.5 bg-[#A66A35] text-white font-bold rounded-md disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer">
+                  {isSavingQuickMaster && <AppLoader size="sm" onDark />}
+                  <span>Add Unit</span>
                 </button>
               </div>
             </form>
@@ -1515,8 +1547,9 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
                 <button type="button" onClick={() => setShowQuickCategoryModal(false)} className="px-3 py-1.5 border border-[#D4CCC0] rounded-md">
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-1.5 bg-[#A66A35] text-white font-bold rounded-md">
-                  Add Category
+                <button type="submit" disabled={isSavingQuickMaster} className="px-4 py-1.5 bg-[#A66A35] text-white font-bold rounded-md disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer">
+                  {isSavingQuickMaster && <AppLoader size="sm" onDark />}
+                  <span>Add Category</span>
                 </button>
               </div>
             </form>
@@ -1555,8 +1588,9 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
                 <button type="button" onClick={() => setShowQuickGodownModal(false)} className="px-3 py-1.5 border border-[#D4CCC0] rounded-md">
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-1.5 bg-[#A66A35] text-white font-bold rounded-md">
-                  Add Godown
+                <button type="submit" disabled={isSavingQuickMaster} className="px-4 py-1.5 bg-[#A66A35] text-white font-bold rounded-md disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer">
+                  {isSavingQuickMaster && <AppLoader size="sm" onDark />}
+                  <span>Add Godown</span>
                 </button>
               </div>
             </form>
@@ -1596,8 +1630,9 @@ export const InventoryView: React.FC<{ profile: any }> = ({ profile }) => {
                 <button type="button" onClick={() => setShowQuickReasonModal(false)} className="px-3 py-1.5 border border-[#D4CCC0] rounded-md">
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-1.5 bg-[#A66A35] text-white font-bold rounded-md">
-                  Add Reason
+                <button type="submit" disabled={isSavingQuickMaster} className="px-4 py-1.5 bg-[#A66A35] text-white font-bold rounded-md disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer">
+                  {isSavingQuickMaster && <AppLoader size="sm" onDark />}
+                  <span>Add Reason</span>
                 </button>
               </div>
             </form>

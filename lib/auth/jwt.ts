@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
+import { normalizeCanonicalRole, normalizeRoleLower } from './roles';
 
 const secret = process.env.JWT_SECRET || 'yantrashri_pos_billing_super_secret_jwt_key_2026_at_least_32_bytes!';
 
@@ -42,7 +43,7 @@ export async function verifyPendingOtpToken(token: string): Promise<PendingOtpPa
     }
     return {
       email: payload.email,
-      role: payload.role === 'CASHIER' ? 'CASHIER' : 'ADMIN',
+      role: normalizeRoleLower(payload.role as string) === 'cashier' ? 'CASHIER' : 'ADMIN',
     };
   } catch {
     return null;
@@ -62,7 +63,11 @@ export async function signToken(payload: SessionPayload): Promise<string> {
 export async function verifyToken(token: string): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
-    return payload as unknown as SessionPayload;
+    const typed = payload as unknown as SessionPayload;
+    return {
+      ...typed,
+      role: normalizeCanonicalRole(typed.role),
+    };
   } catch {
     return null;
   }
@@ -77,11 +82,11 @@ export async function getSession(): Promise<SessionPayload | null> {
 }
 
 // 4. Set the HttpOnly session cookie on login
-export async function setSessionCookie(token: string): Promise<void> {
+export async function setSessionCookie(token: string, isHttps?: boolean): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttps ?? (process.env.NODE_ENV === 'production'),
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 8, // 8 hours (matches TOKEN_EXPIRY)

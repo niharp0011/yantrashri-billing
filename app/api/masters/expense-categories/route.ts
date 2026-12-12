@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/error-formatter';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth/session';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import { logAudit } from '@/lib/auth/audit';
 
 export async function GET(request: Request) {
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const session = await getSession(request);
-    if (!session || (session.role !== 'ADMIN' && session.role !== 'OWNER')) {
+    if (!session || !isAdminOrOwnerRole(session.role)) {
       return NextResponse.json({ error: 'Admin permission required' }, { status: 403 });
     }
 

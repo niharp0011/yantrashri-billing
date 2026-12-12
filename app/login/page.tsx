@@ -7,11 +7,13 @@ import { useLanguage, LanguageSelector } from '@/lib/i18n/LanguageContext';
 import { useApp } from '@/lib/context/AppContext';
 import { Mail, KeyRound, ShieldCheck, ArrowRight, Shield, Clock, RotateCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { AppLoader } from '@/components/ui/AppLoader';
+import { getPostLoginRedirectPath, isCashierRole } from '@/lib/auth/roles';
 
 export default function LoginPage() {
   const { t } = useLanguage();
   const router = useRouter();
-  const { setUser, refreshProfile } = useApp();
+  const { user, authInitialized, setUser, refreshProfile } = useApp();
 
   const [rolePreset, setRolePreset] = useState<'OWNER' | 'CASHIER'>('OWNER');
 
@@ -34,6 +36,13 @@ export default function LoginPage() {
     setEmail('');
     setPassword('');
   }, []);
+
+  // Redirect already authenticated users cleanly (Cashier -> /pos, Owner/Admin -> /)
+  useEffect(() => {
+    if (authInitialized && user && !requiresOtp) {
+      router.replace(getPostLoginRedirectPath(user.role));
+    }
+  }, [authInitialized, user, requiresOtp, router]);
 
   // Strict OTP Lifecycle & Escalating Cooldown Timers
   // Resend cooldown timer: starts at 60s, strictly stops at 0, never auto-restarts
@@ -119,12 +128,12 @@ export default function LoginPage() {
 
   const getEmailLabel = () => {
     if (rolePreset === 'OWNER') return 'Owner / Admin Email';
-    return 'Cashier Email';
+    return 'Cashier Email or Mobile';
   };
 
   const getEmailPlaceholder = () => {
     if (rolePreset === 'OWNER') return 'admin@business.com';
-    return 'cashier@business.com';
+    return 'cashier@business.com or 10-digit mobile';
   };
 
   const handleEmailLogin = async (e: React.FormEvent) => {
@@ -160,8 +169,12 @@ export default function LoginPage() {
         setIsLocked24h(data.isLocked24h || false);
         toast.info(data.message || 'OTP sent to your email');
       } else if (data.success) {
+        if (data.user) {
+          setUser(data.user);
+          refreshProfile();
+        }
         toast.success(`Welcome back, ${data.user.name}`);
-        router.push(data.user.role === 'CASHIER' ? '/pos' : '/');
+        router.replace(data.redirectTo || getPostLoginRedirectPath(data.user?.role));
       }
     } catch (err: any) {
       toast.error(err.message);
@@ -239,7 +252,7 @@ export default function LoginPage() {
       }
 
       toast.success(`Security verified. Welcome, ${data.user.name}!`);
-      router.push(data.user?.role === 'CASHIER' ? '/pos' : '/');
+      router.replace(getPostLoginRedirectPath(data.user?.role));
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -332,7 +345,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <Mail className="w-4 h-4 text-[#8A8278] absolute left-3 top-3 pointer-events-none" />
                   <input
-                    type="email"
+                    type={rolePreset === 'CASHIER' ? 'text' : 'email'}
                     name="admin_user_login"
                     value={email}
                     readOnly={isReadOnly}
@@ -380,12 +393,19 @@ export default function LoginPage() {
                 disabled={loading}
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#A66A35] hover:bg-[#805025] text-white font-bold text-xs transition-all shadow-xs disabled:opacity-50 active:scale-[0.99] cursor-pointer"
               >
-                {loading
-                  ? t('loading')
-                  : rolePreset === 'OWNER' || email.toLowerCase().trim() === 'yantrashritechnologies@gmail.com'
-                  ? t('sendOtp')
-                  : 'Sign In'}
-                <ArrowRight className="w-4 h-4" />
+                {loading ? (
+                  <>
+                    <AppLoader size="sm" onDark />
+                    <span>{t('loading')}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      {rolePreset === 'OWNER' ? t('sendOtp') : 'Sign In'}
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
               </button>
             </form>
           ) : (
@@ -428,7 +448,8 @@ export default function LoginPage() {
                 disabled={loading || otp.length !== 6 || codeExpirySeconds === 0}
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#A66A35] hover:bg-[#805025] text-white font-bold text-xs transition-all shadow-xs disabled:opacity-50 active:scale-[0.99] cursor-pointer"
               >
-                {loading ? t('loading') : t('verifyAndLogin')}
+                {loading && <AppLoader size="sm" onDark />}
+                <span>{loading ? t('loading') : t('verifyAndLogin')}</span>
               </button>
 
               {/* Timing & Cooldown-aware Resend OTP Button */}
@@ -442,7 +463,7 @@ export default function LoginPage() {
                     : 'border-2 border-[#A66A35] bg-[#FFFFFF] hover:bg-[#F5ECE2] text-[#805025] font-bold shadow-xs cursor-pointer active:scale-[0.99]'
                 }`}
               >
-                <RotateCw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} />
+                {resending ? <AppLoader size="sm" /> : <RotateCw className="w-3.5 h-3.5" />}
                 <span>
                   {isLocked24h
                     ? t('otpLocked24h')

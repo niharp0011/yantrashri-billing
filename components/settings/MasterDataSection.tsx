@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { ActionConfirmModal } from '@/components/common/ActionConfirmModal';
+import { AppLoader } from '@/components/ui/AppLoader';
 import {
   Database,
   Plus,
@@ -40,6 +41,7 @@ export const MasterDataSection: React.FC = () => {
   const [editingItem, setEditingItem] = useState<any | null>(null);
   const [itemToDelete, setItemToDelete] = useState<{ id: string; name: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Form states
   const [unitForm, setUnitForm] = useState({ code: '', name: '', isDefault: false });
@@ -160,6 +162,7 @@ export const MasterDataSection: React.FC = () => {
       body = reasonForm;
     }
 
+    setIsSaving(true);
     try {
       const res = await fetch(url, {
         method,
@@ -174,6 +177,8 @@ export const MasterDataSection: React.FC = () => {
       fetchData();
     } catch (err: any) {
       toast.error(err.message);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -343,8 +348,8 @@ export const MasterDataSection: React.FC = () => {
             <tbody className="divide-y divide-[#E5DFD7]">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-[#5C5852]">
-                    Loading master records...
+                  <td colSpan={5} className="p-0">
+                    <AppLoader size="lg" label="Loading master records..." />
                   </td>
                 </tr>
               ) : (
@@ -812,9 +817,11 @@ export const MasterDataSection: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs"
+                  disabled={isSaving}
+                  className="px-5 py-2 bg-[#A66A35] hover:bg-[#805025] text-white font-bold rounded-lg shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  Save Record
+                  {isSaving && <AppLoader size="sm" onDark />}
+                  <span>{isSaving ? 'Saving...' : 'Save Record'}</span>
                 </button>
               </div>
             </form>

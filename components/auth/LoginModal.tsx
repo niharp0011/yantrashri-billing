@@ -5,6 +5,9 @@ import Image from 'next/image';
 import { useLanguage, LanguageSelector } from '@/lib/i18n/LanguageContext';
 import { Mail, KeyRound, ShieldCheck, ArrowRight, Clock, RotateCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { useRouter, usePathname } from 'next/navigation';
+import { AppLoader } from '@/components/ui/AppLoader';
+import { isCashierRole } from '@/lib/auth/roles';
 
 interface LoginModalProps {
   onSuccess: (user: any) => void;
@@ -12,6 +15,8 @@ interface LoginModalProps {
 
 export const LoginModal: React.FC<LoginModalProps> = ({ onSuccess }) => {
   const { t } = useLanguage();
+  const router = useRouter();
+  const pathname = usePathname();
 
   // Email + 2FA states
   const [email, setEmail] = useState('');
@@ -89,6 +94,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onSuccess }) => {
       } else if (data.success) {
         toast.success(`Welcome back, ${data.user.name}`);
         onSuccess(data.user);
+        if (isCashierRole(data.user?.role) && pathname !== '/pos') {
+          router.replace('/pos');
+        }
       }
     } catch (err: any) {
       toast.error(err.message);
@@ -155,6 +163,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onSuccess }) => {
 
       toast.success(`Security verified. Welcome, ${data.user.name}!`);
       onSuccess(data.user);
+      if (isCashierRole(data.user?.role) && pathname !== '/pos') {
+        router.replace('/pos');
+      }
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -203,7 +214,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onSuccess }) => {
                 <div className="relative">
                   <Mail className="w-4 h-4 text-[#8A8278] absolute left-3 top-3 pointer-events-none" />
                   <input
-                    type="email"
+                    type="text"
                     name="modal_user_login"
                     value={email}
                     readOnly={isReadOnly}
@@ -215,7 +226,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onSuccess }) => {
                     autoComplete="off"
                     data-lpignore="true"
                     data-1p-ignore="true"
-                    placeholder="admin@business.com"
+                    placeholder="email@business.com or 10-digit mobile"
                     className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-[#D4CCC0] bg-[#FFFFFF] text-[#222222] focus:outline-hidden focus:border-[#A66A35]"
                   />
                 </div>
@@ -251,8 +262,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onSuccess }) => {
                 disabled={loading}
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#A66A35] hover:bg-[#805025] text-white font-bold text-xs transition-all shadow-xs disabled:opacity-50 active:scale-[0.99] cursor-pointer"
               >
-                {loading ? t('loading') : t('sendOtp')}
-                <ArrowRight className="w-4 h-4" />
+                {loading ? (
+                  <>
+                    <AppLoader size="sm" onDark />
+                    <span>{t('loading')}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Sign In</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
               </button>
             </form>
           ) : (
@@ -295,7 +315,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onSuccess }) => {
                 disabled={loading || otp.length !== 6 || codeExpirySeconds === 0}
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#A66A35] hover:bg-[#805025] text-white font-bold text-xs transition-all shadow-xs disabled:opacity-50 active:scale-[0.99] cursor-pointer"
               >
-                {loading ? t('loading') : t('verifyAndLogin')}
+                {loading && <AppLoader size="sm" onDark />}
+                <span>{loading ? t('loading') : t('verifyAndLogin')}</span>
               </button>
 
               {/* Timing & Cooldown-aware Resend OTP Button */}
@@ -309,7 +330,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onSuccess }) => {
                     : 'border-2 border-[#A66A35] bg-[#FFFFFF] hover:bg-[#F5ECE2] text-[#805025] font-bold shadow-xs cursor-pointer active:scale-[0.99]'
                 }`}
               >
-                <RotateCw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} />
+                {resending ? <AppLoader size="sm" /> : <RotateCw className="w-3.5 h-3.5" />}
                 <span>
                   {isLocked24h
                     ? 'Account OTP locked for 24 hours'

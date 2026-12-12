@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/error-formatter';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth/session';
+import { isAdminOrOwnerRole } from '@/lib/auth/roles';
 import { logAudit } from '@/lib/auth/audit';
 import { softDeleteEntity } from '@/lib/recycle-bin';
 
@@ -149,7 +150,7 @@ export async function PUT(
 
     // Role-Based Invoice Edit with Admin-Configurable Time Limit & Toggle
     if (action === 'EDIT_INVOICE') {
-      if (session?.role !== 'OWNER' && session?.role !== 'ADMIN') {
+      if (!isAdminOrOwnerRole(session?.role)) {
         const profile = await prisma.businessProfile.findFirst();
         if (profile && (profile as any).allowCashierInvoiceEdit === false) {
           return NextResponse.json(
@@ -199,7 +200,7 @@ export async function PUT(
 
     // Cashiers cannot cancel invoices (RBAC requirement)
     if (action === 'CANCEL') {
-      if (session?.role !== 'OWNER' && session?.role !== 'ADMIN') {
+      if (!isAdminOrOwnerRole(session?.role)) {
         return NextResponse.json({ error: 'Permission denied: Only Owners/Admins can cancel invoices' }, { status: 403 });
       }
 
@@ -309,7 +310,7 @@ export async function DELETE(
     }
 
     // Strictly enforce Admin/Owner role for invoice deletion
-    if (session.role !== 'OWNER' && session.role !== 'ADMIN') {
+    if (!isAdminOrOwnerRole(session.role)) {
       return NextResponse.json(
         { error: 'Permission denied: Only Administrators can delete invoices.' },
         { status: 403 }

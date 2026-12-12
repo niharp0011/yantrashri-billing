@@ -7,6 +7,7 @@ import { signToken, PENDING_OTP_COOKIE } from '@/lib/auth/jwt';
 import { COOKIE_NAME } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/audit';
 import { ensureSystemUsersBootstrap, isMasterAdminEmail } from '@/lib/auth/bootstrap';
+import { isAdminOrOwnerRole, normalizeCanonicalRole, normalizeRoleLower } from '@/lib/auth/roles';
 import { checkRateLimit, resetRateLimit, getClientIp } from '@/lib/security/rate-limiter';
 
 export async function POST(request: Request) {
@@ -68,14 +69,16 @@ export async function POST(request: Request) {
     }
 
     const isYantrashriMaster = isMasterAdminEmail(cleanEmail);
-    const resolvedRole = (role || activeResult.activeRole || 'ADMIN').toString().toUpperCase();
+    const resolvedRoleLower = normalizeRoleLower(role || activeResult.activeRole || 'admin');
+    const activeRoleLower = normalizeRoleLower(activeResult.activeRole);
+    const dbRoleLower = normalizeRoleLower(user.role);
 
     // Dual-role resolution
-    const effectiveRole: 'ADMIN' | 'CASHIER' = isYantrashriMaster
-      ? (resolvedRole === 'CASHIER' ? 'CASHIER' : 'ADMIN')
-      : (activeResult.activeRole === 'CASHIER' && (user.role === 'ADMIN' || user.role === 'OWNER'))
+    const effectiveRole: 'OWNER' | 'ADMIN' | 'CASHIER' = isYantrashriMaster
+      ? (resolvedRoleLower === 'cashier' ? 'CASHIER' : 'ADMIN')
+      : (activeRoleLower === 'cashier' && isAdminOrOwnerRole(dbRoleLower))
       ? 'CASHIER'
-      : (user.role as any);
+      : normalizeCanonicalRole(user.role);
 
     // 3. Issue JWT Token & Set Auth Cookie
     const token = await signToken({
