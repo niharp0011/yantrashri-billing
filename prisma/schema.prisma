@@ -1,0 +1,481 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         String     @default("CASHIER") // OWNER, ADMIN, CASHIER, CA
+  phone        String?
+  avatar       String?
+  isActive     Boolean    @default(true)
+  isBlocked    Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model OtpToken {
+  id        String   @id @default(cuid())
+  email     String
+  token     String
+  type      String   @default("LOGIN") // LOGIN, SENSITIVE_ACTION, PASSWORD_RESET
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model OtpLifecycle {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  attemptCount     Int       @default(0)
+  failedVerifies   Int       @default(0)
+  cooldownUntil    DateTime?
+  cooldownType     String?   // 5_MIN, 15_MIN, 24_HOUR
+  lastOtpCreatedAt DateTime?
+  updatedAt        DateTime  @updatedAt
+}
+
+model ActiveOtpSession {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  role              String   @default("ADMIN") // ADMIN or CASHIER
+  otpHash           String
+  tokenPlain        String?
+  attempts          Int      @default(0)
+  maxAttempts       Int      @default(5)
+  resendAvailableAt DateTime
+  expiresAt         DateTime
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model BusinessProfile {
+  id                 String   @id @default("default-profile")
+  name               String   @default("")
+  tradeName          String?  @default("")
+  gstin              String?  @default("")
+  pan                String?  @default("")
+  stateCode          String   @default("24")
+  stateName          String   @default("Gujarat")
+  drugLicense        String?  // Optional for clinics/pharmacy
+  fssaiLicense       String?  // Optional for food/restaurants
+  address            String   @default("")
+  city               String   @default("")
+  pincode            String   @default("")
+  phone              String   @default("")
+  email              String   @default("")
+  invoicePrefix      String   @default("INV/26-27/")
+  nextInvoiceNumber  Int      @default(1001)
+  financialYear      String   @default("2026-2027")
+  
+  // Dynamic UPI QR Settings
+  upiId              String?  @default("")
+  upiPayeeName       String?  @default("")
+  
+  // Bank Details for Invoices
+  bankName           String?  @default("")
+  bankAccountNo      String?  @default("")
+  bankIfsc           String?  @default("")
+  bankBranch         String?  @default("")
+  
+  termsAndConditions String?  @default("")
+  defaultTemplate    String   @default("CLASSIC_A4") // CLASSIC_A4, MODERN_A4, THERMAL_80, THERMAL_58
+  logoUrl            String?  @default("/brand/yantrashri-full-logo-clean.png")
+  signatureUrl       String?
+  
+  // Zero-Cost WhatsApp & Email
+  autoEmailEnabled   Boolean  @default(true)
+  autoWhatsAppMode   String   @default("WA_ME") // WA_ME (1-Click Desktop/Web), DIRECT_QR, DISABLED
+  
+  // Security & Permissions
+  invoiceEditWindowMinutes Int      @default(10) // Max 10 min window for Cashier and CA (0-10 min)
+  allowCashierInvoiceEdit  Boolean  @default(true) // Toggle Cashier invoice editing permission
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Godown {
+  id          String     @id @default(cuid())
+  name        String
+  code        String     @unique
+  location    String?
+  managerName String?
+  phone       String?
+  isDefault   Boolean    @default(false)
+  isActive    Boolean    @default(true)
+  isDeleted   Boolean    @default(false)
+  deletedAt   DateTime?
+  purgeAt     DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  products    Product[]
+}
+
+model Unit {
+  id        String   @id @default(cuid())
+  name      String
+  code      String   @unique
+  isDefault Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProductCategory {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ExpenseCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  code      String?
+  isDefault Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AdjustmentReason {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  type      String   @default("REDUCE") // ADD, REDUCE
+  isDefault Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id              String      @id @default(cuid())
+  name            String
+  nameHi          String?     // Optional Hindi name
+  nameGu          String?     // Optional Gujarati name
+  sku             String      @unique
+  barcode         String?
+  category        String      @default("General")
+  unit            String      @default("PCS") // PCS, KG, BOX, MTR, LTR, SET, PACK
+  hsnCode         String      @default("8471")
+  purchaseRate    Float       @default(0)
+  sellingPrice    Float       @default(0)
+  mrp             Float       @default(0)
+  wholesalePrice  Float?      @default(0)
+  gstRate         Float       @default(18) // 0, 5, 12, 18, 28
+  cessRate        Float       @default(0)
+  discountPercent Float       @default(0)
+  isTaxInclusive  Boolean     @default(false)
+  batchNo         String?
+  expiryDate      DateTime?
+  currentStock    Float       @default(0)
+  minStockAlert   Float       @default(10)
+  godownId        String?
+  godown          Godown?     @relation(fields: [godownId], references: [id])
+  isActive        Boolean     @default(true)
+  isDeleted       Boolean     @default(false)
+  deletedAt       DateTime?
+  purgeAt         DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([isActive, isDeleted, name])
+  @@index([barcode])
+  @@index([category])
+  @@index([currentStock])
+  @@index([godownId])
+  @@index([deletedAt])
+}
+
+model Customer {
+  id             String        @id @default(cuid())
+  name           String
+  phone          String
+  email          String?
+  gstin          String?
+  address        String?
+  city           String?
+  stateCode      String?       @default("24")
+  creditLimit    Float         @default(50000)
+  openingBalance Float         @default(0)
+  currentBalance Float         @default(0)
+  notes          String?
+  isDeleted      Boolean       @default(false)
+  deletedAt      DateTime?
+  purgeAt        DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  invoices       Invoice[]
+
+  @@index([isDeleted, name])
+  @@index([phone])
+}
+
+model Supplier {
+  id             String        @id @default(cuid())
+  name           String
+  phone          String
+  email          String?
+  gstin          String?
+  address        String?
+  city           String?
+  stateCode      String?       @default("24")
+  openingBalance Float         @default(0)
+  currentBalance Float         @default(0)
+  bankDetails    String?
+  isDeleted      Boolean       @default(false)
+  deletedAt      DateTime?
+  purgeAt        DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  purchases      Purchase[]
+
+  @@index([isDeleted, name])
+  @@index([phone])
+}
+
+model Invoice {
+  id                     String        @id @default(cuid())
+  invoiceNumber          String        @unique
+  invoiceType            String        @default("B2C") // B2B, B2C, ESTIMATE, PROFORMA
+  date                   DateTime      @default(now())
+  dueDate                DateTime?
+  customerId             String?
+  customer               Customer?     @relation(fields: [customerId], references: [id])
+  customerName           String
+  customerPhone          String?
+  customerEmail          String?
+  customerGstin          String?
+  customerAddress        String?
+  placeOfSupply          String        @default("24") // State code
+  ewayBillNo             String?
+  subTotal               Float         @default(0)
+  discountTotal          Float         @default(0)
+  taxTotal               Float         @default(0)
+  cgstTotal              Float         @default(0)
+  sgstTotal              Float         @default(0)
+  igstTotal              Float         @default(0)
+  extraCharges           Float         @default(0)
+  roundOff               Float         @default(0)
+  grandTotal             Float         @default(0)
+  paidAmount             Float         @default(0)
+  balanceAmount          Float         @default(0)
+  paymentMode            String        @default("CASH") // CASH, UPI, CARD, CREDIT, SPLIT
+  splitDetails           String?       // JSON string if SPLIT
+  paymentHistory         String?       // JSON array of timestamped payment entries
+  status                 String        @default("PAID") // PAID, PARTIAL, UNPAID, CANCELLED
+  convertedFromEstimateId String?
+  createdById            String?
+  notes                  String?
+  terms                  String?
+  isDeleted              Boolean       @default(false)
+  deletedAt              DateTime?
+  purgeAt                DateTime?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+  items                  InvoiceItem[]
+
+  @@index([isDeleted, date])
+  @@index([customerId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([deletedAt])
+}
+
+model InvoiceItem {
+  id            String   @id @default(cuid())
+  invoiceId     String
+  invoice       Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId     String?
+  productName   String
+  sku           String?
+  hsnCode       String?
+  quantity      Float    @default(1)
+  unit          String   @default("PCS")
+  unitPrice     Float    @default(0)
+  discount      Float    @default(0) // flat or percentage
+  gstRate       Float    @default(18)
+  taxableAmount Float    @default(0)
+  cgstAmount    Float    @default(0)
+  sgstAmount    Float    @default(0)
+  igstAmount    Float    @default(0)
+  totalAmount   Float    @default(0)
+
+  @@index([invoiceId])
+  @@index([productId])
+}
+
+model Purchase {
+  id             String         @id @default(cuid())
+  purchaseNumber String         @unique
+  supplierBillNo String
+  date           DateTime       @default(now())
+  supplierId     String?
+  supplier       Supplier?      @relation(fields: [supplierId], references: [id])
+  supplierName   String
+  subTotal       Float          @default(0)
+  taxTotal       Float          @default(0)
+  grandTotal     Float          @default(0)
+  paidAmount     Float          @default(0)
+  balanceAmount  Float          @default(0)
+  paymentMode    String         @default("BANK")
+  status         String         @default("PAID")
+  notes          String?
+  isDeleted      Boolean        @default(false)
+  deletedAt      DateTime?
+  purgeAt        DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  items          PurchaseItem[]
+
+  @@index([isDeleted, date])
+  @@index([supplierId])
+  @@index([createdAt])
+}
+
+model PurchaseItem {
+  id          String   @id @default(cuid())
+  purchaseId  String
+  purchase    Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId   String?
+  productName String
+  quantity    Float    @default(1)
+  unit        String   @default("PCS")
+  unitPrice   Float    @default(0)
+  gstRate     Float    @default(18)
+  taxAmount   Float    @default(0)
+  totalAmount Float    @default(0)
+
+  @@index([purchaseId])
+  @@index([productId])
+}
+
+model Return {
+  id                 String       @id @default(cuid())
+  returnNumber       String       @unique
+  returnType         String       @default("SALES_RETURN") // SALES_RETURN (Credit Note), PURCHASE_RETURN (Debit Note)
+  originalInvoiceId  String?
+  originalPurchaseId String?
+  partyType          String       @default("CUSTOMER") // CUSTOMER, SUPPLIER
+  partyId            String?
+  partyName          String
+  date               DateTime     @default(now())
+  totalAmount        Float        @default(0)
+  reason             String?
+  status             String       @default("APPROVED")
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  items              ReturnItem[]
+}
+
+model ReturnItem {
+  id          String  @id @default(cuid())
+  returnId    String
+  return      Return  @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  productId   String?
+  productName String
+  quantity    Float   @default(1)
+  unitPrice   Float   @default(0)
+  gstRate     Float   @default(18)
+  totalAmount Float   @default(0)
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  title       String
+  category    String   @default("OTHER") // RENT, ELECTRICITY, SALARY, TRANSPORT, PACKAGING, TEA_SNACKS, OTHER
+  amount      Float
+  paymentMode String   @default("CASH") // CASH, UPI, BANK
+  date        DateTime @default(now())
+  notes       String?
+  receiptUrl  String?
+  createdById String?
+  isDeleted   Boolean  @default(false)
+  deletedAt   DateTime?
+  purgeAt     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@index([isDeleted, date])
+  @@index([category])
+}
+
+model LedgerEntry {
+  id              String    @id @default(cuid())
+  partyType       String    // CUSTOMER, SUPPLIER
+  partyId         String
+  partyName       String
+  transactionType String    // INVOICE, PAYMENT_IN, PAYMENT_OUT, PURCHASE, CREDIT_NOTE, DEBIT_NOTE
+  referenceId     String?
+  referenceNumber String?
+  debit           Float     @default(0)
+  credit          Float     @default(0)
+  runningBalance  Float     @default(0)
+  paymentMode     String?   @default("CASH")
+  notes           String?
+  date            DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+
+  @@index([partyType, partyId, date])
+  @@index([partyId])
+  @@index([transactionType])
+  @@index([date])
+}
+
+model StockAdjustment {
+  id             String   @id @default(cuid())
+  productId      String
+  productName    String
+  adjustmentType String   // ADD, REDUCE, DAMAGE, EXPIRY, THEFT
+  quantity       Float
+  reason         String
+  createdByName  String?  @default("Admin")
+  createdAt      DateTime @default(now())
+
+  @@index([productId])
+  @@index([createdAt])
+}
+
+model StockTransfer {
+  id             String   @id @default(cuid())
+  productId      String
+  productName    String
+  fromGodownName String
+  toGodownName   String
+  quantity       Float
+  notes          String?
+  createdByName  String?  @default("Admin")
+  createdAt      DateTime @default(now())
+
+  @@index([productId])
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id                String   @id @default(cuid())
+  action            String   // CREATE_INVOICE, CANCEL_INVOICE, EDIT_INVOICE, REPRINT_INVOICE, STOCK_ADJUST, PRICE_CHANGE, LOGIN, LOGOUT, BACKUP_EXPORT, BACKUP_RESTORE, SETTINGS_CHANGE
+  entityType        String?  // INVOICE, PRODUCT, CUSTOMER, SETTINGS, AUTH
+  entityId          String?
+  performedByUserId String?
+  performedByRole   String   @default("CASHIER")
+  performedByName   String   @default("Cashier Counter 1")
+  oldValue          String?  // JSON string
+  newValue          String?  // JSON string
+  ipAddress         String?  @default("127.0.0.1")
+  userAgent         String?
+  createdAt         DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([action])
+  @@index([createdAt])
+}

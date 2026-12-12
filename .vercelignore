@@ -1,0 +1,22 @@
+# Prevent local secrets, Electron installers, SQLite DBs, and audit logs from uploading to Vercel
+node_modules
+.next
+dist
+out
+build
+electron
+electron-builder.yml
+scripts/electron-preview.js
+scripts/test-desktop-app.js
+.env
+.env.local
+.env.*.local
+prisma/*.db
+prisma/*.db*
+prisma/prisma/*.db
+prisma/prisma/*.db*
+hexstrike.log
+SECURITY_AUDIT_REPORT.md
+MAJOR_VULNERABILITIES.txt
+*.log
+*.tsbuildinfo

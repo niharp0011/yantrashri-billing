@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #FAF8F5;
+  --color-cream: #F2EEE8;
+  --color-surface: #FFFFFF;
+  --color-charcoal: #222222;
+  --color-muted: #5C5852;
+  --color-bronze: #A66A35;
+  --color-bronze-dark: #805025;
+  --color-bronze-soft: #F5ECE2;
+  --color-border: #E5DFD7;
+  --color-border-strong: #D4CCC0;
+  --color-success: #1E6F50;
+  --color-warning: #B45309;
+  --color-danger: #B91C1C;
+}
+
+@theme inline {
+  --font-heading: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-inter), var(--font-devanagari), var(--font-gujarati), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+}
+
+:root {
+  --bg-canvas: #FAF8F5;
+  --bg-cream: #F2EEE8;
+  --bg-surface: #FFFFFF;
+  --text-primary: #222222;
+  --text-muted: #5C5852;
+  --accent-bronze: #A66A35;
+  --accent-bronze-dark: #805025;
+  --accent-bronze-soft: #F5ECE2;
+  --border-hairline: #E5DFD7;
+  --border-strong: #D4CCC0;
+  --color-success: #1E6F50;
+  --color-warning: #B45309;
+  --color-danger: #B91C1C;
+
+  --font-heading: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-inter), var(--font-devanagari), var(--font-gujarati), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+}
+
+/* Light Theme ONLY - Strict requirement for shopkeeper daylight readability */
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+}
+
+.font-hindi {
+  font-family: var(--font-devanagari), var(--font-sans);
+}
+
+.font-gujarati {
+  font-family: var(--font-gujarati), var(--font-sans);
+}
+
+/* Tabular figures for Indian accounting currency, GST % and HSN alignment */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}
+
+/* Splash Screen Progress Animation */
+@keyframes splashProgress {
+  0% {
+    width: 0%;
+  }
+  45% {
+    width: 68%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.animate-splash-progress {
+  animation: splashProgress 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* High-contrast unified form controls */
+input[type="text"],
+input[type="number"],
+input[type="email"],
+input[type="password"],
+input[type="date"],
+select,
+textarea {
+  background-color: #FFFFFF !important;
+  color: #222222 !important;
+  border-color: #D4CCC0;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8A8278 !important;
+  opacity: 1;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: #A66A35 !important;
+  box-shadow: 0 0 0 2px rgba(166, 106, 53, 0.2) !important;
+}
+
+/* Scoped Mobile Rules (< 640px only — Desktop 100% untouched) */
+@media screen and (max-width: 639px) {
+  body {
+    overflow-x: hidden;
+    touch-action: manipulation;
+  }
+
+  /* Prevent iOS/Android auto-zoom on form focus */
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="date"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Operational scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #F2EEE8;
+}
+::-webkit-scrollbar-thumb {
+  background: #D4CCC0;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #A66A35;
+}
+
+/* Print optimizations for A4 Invoices and 80mm Thermal Receipts */
+@media print {
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+  /* Never print navigation, sidebars, modal backgrounds, or floating Copilot triggers */
+  aside,
+  nav,
+  header,
+  .no-print,
+  #ask-copilot-trigger,
+  [data-copilot-trigger],
+  button {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}

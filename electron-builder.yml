@@ -1,0 +1,81 @@
+appId: com.yantrashri.pos
+productName: "Yantrashri Billing Pro"
+directories:
+  output: dist
+  buildResources: build
+
+# Asar packaging and maximum compression to minimize binary footprint
+asar: true
+compression: "maximum"
+
+# Retain only required Indian English, Hindi, and Gujarati Chromium locales (drops ~48 MB)
+electronLanguages:
+  - "en-US"
+  - "hi"
+  - "gu"
+
+# Only package electron main process & preload into app.asar (excludes root node_modules completely)
+files:
+  - "electron/**/*"
+  - "package.json"
+  - "!node_modules/**/*"
+  - "!**/*.map"
+  - "!**/*.ts"
+  - "!**/*.tmp*"
+
+# Standalone Next.js server + standalone node_modules + Prisma DB + App icon as external resources
+extraResources:
+  - from: ".next/standalone"
+    to: "standalone"
+    filter:
+      - "**/*"
+      - "!node_modules/**/*"
+      - "!**/*.map"
+      - "!**/*.ts"
+      - "!**/*.tmp*"
+  - from: ".next/standalone/node_modules"
+    to: "standalone/node_modules"
+    filter:
+      - "**/*"
+      - "!**/*.map"
+      - "!**/*.ts"
+      - "!**/*.tmp*"
+      - "!**/*.md"
+      - "!**/node_modules/.prisma/client/*linux*"
+      - "!**/node_modules/.prisma/client/*darwin*"
+      - "!**/node_modules/.prisma/client/*.tmp*"
+      - "!**/node_modules/@prisma/engines/*linux*"
+      - "!**/node_modules/@prisma/engines/*darwin*"
+  - from: "prisma/dev.db"
+    to: "prisma/dev.db"
+  - from: "prisma/schema.prisma"
+    to: "prisma/schema.prisma"
+  - from: ".env"
+    to: ".env"
+  - from: "build"
+    to: "build"
+    filter:
+      - "**/*"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: "${productName}-Setup-${version}.${ext}"
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: "Yantrashri Billing Pro"
+  uninstallDisplayName: "Yantrashri Billing Pro"
+
+portable:
+  artifactName: "${productName}-Portable-${version}.${ext}"
